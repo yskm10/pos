@@ -1416,9 +1416,9 @@ function viewSales(){
 // ビュー: レジ金管理
 // ═══════════════════════════════════════════
 // ── 出金の「受取」管理(店主だけが押せる) ──
-// 出金(レジから抜いたお金)ごとに、店主が受け取ったかを記録する。「まだレジの中(予定)」「小口へ移動」の出金も、店主が受け取るお金なので対象。
+// 出金(レジから抜いたお金)ごとに、店主が受け取ったかを記録する。「まだレジの中(予定)」の出金も、店主が受け取るお金なので対象。「小口へ移動」は小口現金で管理するので対象外。
 function canReceive(){ return CURRENT_ROLE==='owner' && !STATE.viewOnly; }
-function isUnreceived(t){ return t.type==='out' && !t.received_at; }
+function isUnreceived(t){ return t.type==='out' && t.purpose!=='petty' && !t.received_at; }
 function rcvList(log){
   const r=[];
   try{ JSON.parse(log.open_transfers_json||'[]').forEach(t=>r.push({which:'open',t})); }catch(e){}
@@ -1431,7 +1431,7 @@ function unreceivedAll(){
   return out;
 }
 function rcvTag(t,date,which){
-  if(t.type!=='out') return '';
+  if(t.type!=='out'||t.purpose==='petty') return '';
   if(t.received_at){
     const d=new Date(t.received_at);
     const lbl=(d.getMonth()+1)+'/'+d.getDate()+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
