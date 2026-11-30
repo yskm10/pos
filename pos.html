@@ -1320,9 +1320,29 @@ function viewSales(){
     const rows=Object.entries(monthlyMap).sort((a,b)=>b[0].localeCompare(a[0]));
     const max=Math.max(...rows.map(r=>r[1].total),1);
     const bars=rows.slice(0,12).map(([k,v])=>hbar(k,v.total,max,`${v.count}件`,'#5b8ef5',80)).join('');
+    const WD=['日','月','火','水','木','金','土'];
+    const wdMap={};
+    Object.entries(dailyMap).forEach(([dk,v])=>{
+      const mk=dk.slice(0,7), w=new Date(dk+'T12:00:00').getDay();
+      if(!wdMap[mk]) wdMap[mk]=Array.from({length:7},()=>({total:0,days:0}));
+      wdMap[mk][w].total+=v.total; wdMap[mk][w].days++;
+    });
+    const man=n=>n>=10000?(n/10000).toFixed(1)+'万':Math.round(n).toLocaleString();
+    const wdBlock=mk=>{
+      const a=wdMap[mk]; if(!a) return '';
+      const avgs=a.map(x=>x.days?x.total/x.days:0), maxAvg=Math.max(...avgs);
+      const order=[1,2,3,4,5,6,0];
+      return `<div style="margin-top:10px;"><div style="color:#9ca3af;font-size:11px;margin-bottom:4px;">曜日別(営業日あたりの平均 / 合計 / 営業日数)</div>
+        <div style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;">${order.map(w=>{const x=a[w],av=avgs[w],hi=x.days>0&&av===maxAvg;
+          return `<div style="background:${hi?'rgba(245,166,35,.15)':'#1e2135'};border:1px solid ${hi?'#f5a623':'#2e3250'};border-radius:7px;padding:5px 2px;text-align:center;">
+            <div style="font-size:11px;font-weight:700;color:${w===0?'#e05252':w===6?'#5b8ef5':'#e8eaf0'};">${WD[w]}</div>
+            ${x.days?`<div style="font-size:11px;font-weight:800;white-space:nowrap;color:${hi?'#f5a623':'#e8eaf0'};">${man(av)}</div><div style="font-size:9px;white-space:nowrap;color:#9ca3af;">計${man(x.total)}</div><div style="font-size:10px;color:#6b7280;">${x.days}日</div>`:`<div style="font-size:11px;color:#6b7280;margin-top:6px;">休み</div>`}
+          </div>`;}).join('')}</div></div>`;
+    };
     const detail=rows.map(([k,v])=>`<div style="padding:10px 0;border-bottom:1px solid #2e3250;">
       <div style="display:flex;justify-content:space-between;margin-bottom:6px;"><span style="color:#e8eaf0;font-weight:700;">${k}</span><span style="color:#5b8ef5;font-weight:800;font-size:17px;">${fmt(v.total)}</span></div>
       <div style="display:flex;gap:16px;font-size:12px;flex-wrap:wrap;"><span style="color:#9ca3af;">${v.count}件</span>${v.guests>0?`<span style="color:#4caf80;">${v.guests}人</span><span style="color:#9b7fe8;">客単価 ${fmt(Math.round(v.total/v.guests))}</span>`:''}${v.cash>0?`<span style="color:#4caf80;">現金 ${fmt(v.cash)}</span>`:''}${v.card>0?`<span style="color:#5b8ef5;">カード ${fmt(v.card)}</span>`:''}${v.qr>0?`<span style="color:#9b7fe8;">QR ${fmt(v.qr)}</span>`:''}</div>
+      ${wdBlock(k)}
     </div>`).join('');
     content=`<div class="card" style="margin-bottom:16px;"><div style="font-weight:700;margin-bottom:16px;">月次売上グラフ</div>${rows.length?bars:'<div style="color:#6b7280;font-size:13px;">データなし</div>'}</div>
     <div class="card"><div style="font-weight:700;margin-bottom:14px;">月別内訳</div>${rows.length?detail:'<div style="color:#6b7280;font-size:13px;">データなし</div>'}</div>`;
