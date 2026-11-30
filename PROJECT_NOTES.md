@@ -9,6 +9,9 @@
 GitHubの最新版(`https://raw.githubusercontent.com/yskm10/pos/main/<ファイル名>`)を必ず確認し、
 差分があればそれを土台にしてから編集すること。
 
+## 作業の進め方
+- Muse(森さんの個人エージェント)からの指摘・レビュー・作業依頼は、GitHub Issue で受け渡す。Claude は、対応結果を、その Issue へのコメントで返し、資料ファイルを更新したときは対象ファイルと箇所をコメントに書く。森さんは、セッション開始時に Issue 番号を伝える。やりとりの要約と現在の状態は HANDOFF_NOTES.md に残す。(2026-11-30、Issue #1 の依頼による)
+
 ## 全体構成
 
 GitHub Pages(リポジトリ「pos」、公開URL `https://yskm10.github.io/pos/`)+ Supabaseで構築した、
