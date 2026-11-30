@@ -1166,7 +1166,7 @@ async function doComplete(){
   document.getElementById('complete-btn').disabled=true;
   document.getElementById('complete-btn').textContent='処理中…';
   try{
-    await sdb.insert('sales',{table_id:t.id,table_name:t.name,method,subtotal:sub,tax,total,items_json:JSON.stringify(order),guests:Number(STATE.checkoutGuests)||null,...(custReady()?{customer_id:t.customer_id||null}:{})});
+    await sdb.insert('sales',{table_id:t.id,table_name:t.name,method,subtotal:sub,tax,total,items_json:JSON.stringify(order),guests:Number(STATE.checkoutGuests)||null,opened_at:t.opened_at||null,...(custReady()?{customer_id:t.customer_id||null}:{})});
     await syncTable(STATE.selId,cpatch({status:'空席',order_json:'[]',opened_at:null}));
     const r = await sdb.get('sales',[],'created_at.desc',500);
     if(Array.isArray(r)) STATE.sales=r;
