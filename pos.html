@@ -1294,6 +1294,33 @@ function goToTable(id){STATE.selId=id;STATE.view='order';render();}
 // ═══════════════════════════════════════════
 // ビュー: 売上管理
 // ═══════════════════════════════════════════
+function receiptsHTML(limited){
+  const sales=STATE.sales||[];
+  const dates=[...new Set(sales.map(x=>businessDateStr(x.created_at||undefined)))].sort().reverse();
+    const shown=dates.slice(0,limited?2:60);
+  const sel=(STATE.rcptDate&&shown.includes(STATE.rcptDate))?STATE.rcptDate:(shown[0]||todayStr());
+    const list=sales.filter(x=>businessDateStr(x.created_at||undefined)===sel).sort((x,y)=>String(y.created_at).localeCompare(String(x.created_at)));
+    const opts=dates.slice(0,limited?2:60).map(d=>`<option value="${d}" ${d===sel?'selected':''}>${d}</option>`).join('');
+    const rowsH=list.map(x=>{
+      const its=JSON.parse(x.items_json||'[]');
+      const tm=new Date(x.created_at).toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit'});
+      return `<div style="padding:10px 0;border-bottom:1px solid #2e3250;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+          <div><span style="font-weight:700;">${tm}</span> <span style="color:#9ca3af;font-size:12px;">${esc2(x.table_name||'')} ・ ${esc2(x.method||'')}${x.guests?` ・ ${x.guests}人`:''}</span></div>
+          <div style="display:flex;align-items:center;gap:10px;"><span style="color:#f5a623;font-weight:800;">${fmt(x.total)}</span>
+          ${STATE.viewOnly?'':`${splitSelect('sp'+x.id)}<button class="btn-info" onclick="reprintSale('${x.id}')" style="padding:6px 12px;font-size:12px;">🖨 再印字</button>`}</div>
+        </div>
+        <div style="color:#6b7280;font-size:11px;margin-top:4px;">${its.map(i=>esc2(i.name)+'×'+i.qty).join('、')}</div>
+      </div>`;}).join('');
+  return `<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:8px;flex-wrap:wrap;">
+      <div style="font-weight:700;">会計履歴（営業日）</div>
+      <select onchange="STATE.rcptDate=this.value;render()" style="padding:6px 10px;border-radius:8px;background:#1e2135;color:#e8eaf0;border:1px solid #2e3250;">${opts}</select></div>
+      <div style="color:#6b7280;font-size:11px;margin-bottom:6px;">直近500件が対象です。${limited?'（直近2営業日）':''}再印字の領収書には「再発行」と印字されます。</div>
+      <div id="print-status"></div>
+      ${list.length?rowsH:'<div style="color:#6b7280;font-size:13px;">データなし</div>'}</div>`;
+}
+function viewReceipts(){ return `<div><h2>会計履歴（領収書の再印字）</h2>${receiptsHTML(true)}</div>`; }
+
 function viewSales(){
   const tab = STATE.salesTab||'daily';
   const sales = STATE.sales;
@@ -1417,27 +1444,7 @@ function viewSales(){
     content=`<div class="card" style="margin-bottom:16px;"><div style="font-weight:700;margin-bottom:16px;">月次売上グラフ</div>${rows.length?bars:'<div style="color:#6b7280;font-size:13px;">データなし</div>'}</div>
     <div class="card"><div style="font-weight:700;margin-bottom:14px;">月別内訳</div>${rows.length?detail:'<div style="color:#6b7280;font-size:13px;">データなし</div>'}</div>`;
   }else if(tab==='receipts'){
-    const dates=[...new Set(sales.map(x=>businessDateStr(x.created_at||undefined)))].sort().reverse();
-    const sel=(STATE.rcptDate&&dates.includes(STATE.rcptDate))?STATE.rcptDate:(dates[0]||todayStr());
-    const list=sales.filter(x=>businessDateStr(x.created_at||undefined)===sel).sort((x,y)=>String(y.created_at).localeCompare(String(x.created_at)));
-    const opts=dates.slice(0,60).map(d=>`<option value="${d}" ${d===sel?'selected':''}>${d}</option>`).join('');
-    const rowsH=list.map(x=>{
-      const its=JSON.parse(x.items_json||'[]');
-      const tm=new Date(x.created_at).toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit'});
-      return `<div style="padding:10px 0;border-bottom:1px solid #2e3250;">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
-          <div><span style="font-weight:700;">${tm}</span> <span style="color:#9ca3af;font-size:12px;">${esc2(x.table_name||'')} ・ ${esc2(x.method||'')}${x.guests?` ・ ${x.guests}人`:''}</span></div>
-          <div style="display:flex;align-items:center;gap:10px;"><span style="color:#f5a623;font-weight:800;">${fmt(x.total)}</span>
-          ${STATE.viewOnly?'':`${splitSelect('sp'+x.id)}<button class="btn-info" onclick="reprintSale('${x.id}')" style="padding:6px 12px;font-size:12px;">🖨 再印字</button>`}</div>
-        </div>
-        <div style="color:#6b7280;font-size:11px;margin-top:4px;">${its.map(i=>esc2(i.name)+'×'+i.qty).join('、')}</div>
-      </div>`;}).join('');
-    content=`<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:8px;flex-wrap:wrap;">
-      <div style="font-weight:700;">会計履歴（営業日）</div>
-      <select onchange="STATE.rcptDate=this.value;render()" style="padding:6px 10px;border-radius:8px;background:#1e2135;color:#e8eaf0;border:1px solid #2e3250;">${opts}</select></div>
-      <div style="color:#6b7280;font-size:11px;margin-bottom:6px;">直近500件が対象です。再印字の領収書には「再発行」と印字されます。</div>
-      <div id="print-status"></div>
-      ${list.length?rowsH:'<div style="color:#6b7280;font-size:13px;">データなし</div>'}</div>`;
+    content=receiptsHTML(false);
   }else if(tab==='hourly'){
     const rows=Array.from({length:24},(_,h)=>[String(h).padStart(2,'0')+':00',hourlyMap[h]||{total:0,count:0}]);
     const max=Math.max(...rows.map(r=>r[1].total),1);
@@ -2709,6 +2716,7 @@ function render(){
     {k:'orderList',l:'📝 注文一覧',dot:pendingOrders},
     {k:'menu',l:'📋 メニュー'},
     {k:'cash',l:'💴 レジ金'},
+    {k:'receipts',l:'🧾 会計履歴'},
     {k:'sales',l:'📊 売上'},
     {k:'tableSettings',l:'🔧 席設定'},
     {k:'settings',l:'⚙️ 設定'},
@@ -2716,7 +2724,7 @@ function render(){
   // 経理は「売上」タブ以外を操作させない（会計処理・注文・メニュー編集などは対象外）
   const NAV = (CURRENT_ROLE==='accounting' && !STATE.viewOnly)
     ? NAV_ALL.filter(n=>n.k==='sales')
-    : NAV_ALL.filter(n=>n.k!=='sales'||canSeeSales);
+    : NAV_ALL.filter(n=>(n.k!=='sales'||canSeeSales)&&(n.k!=='receipts'||!canSeeSales));
 
   let mainHTML='';
   if(v==='login'){
@@ -2761,6 +2769,7 @@ function render(){
     case 'menu':        mainHTML=viewMenu();break;
     case 'cash':        mainHTML=viewCash();break;
     case 'sales':       mainHTML=viewSales();break;
+    case 'receipts':    mainHTML=viewReceipts();break;
     case 'tableSettings':mainHTML=viewTableSettings();break;
     case 'settings':    mainHTML=viewSettings();break;
     default:            mainHTML='';
