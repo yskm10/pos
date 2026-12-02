@@ -175,6 +175,7 @@
   .mini-pill.open-done { background: var(--open-bg); color: var(--open-color); }
   .mini-pill.close-done { background: var(--close-bg); color: var(--close-color); }
   .day-row.future { opacity: 0.45; }
+  .day-row.closed { background: rgba(245,166,35,.10); }
 
   .hidden { display: none !important; }
 
@@ -291,6 +292,7 @@
   </header>
 
   <div id="dailyView">
+  <div class="lock-banner hidden" id="closedBanner" style="background:rgba(245,166,35,.15);color:#b45309;border-color:#f5a623;">🏖 この日は定休日です(チェックは任意です。営業した場合は通常どおり入力できます)</div>
   <div class="lock-banner hidden" id="lockBanner">🔒 この日の記録は確定済みです(7:00を過ぎると自動的にロックされます)</div>
   <div class="lock-banner hidden" id="openTimeBanner">🔒 開店チェックは18:00で締め切りました(閉店チェックは引き続き入力できます)</div>
 
@@ -423,6 +425,24 @@ async function sbGetOne(dateStr) {
   return rows[0] || null;
 }
 
+// 定休日(shop_closed_days)。anonは直接読めないので、日付だけ返す関数経由で取得する。失敗しても通常動作に影響させない。
+const closedDays = new Set();
+const closedLoaded = new Set(); // 取得済みの月("YYYY-MM")
+async function loadClosedMonth(y, m) {
+  const key = `${y}-${String(m).padStart(2,"0")}`;
+  if (closedLoaded.has(key)) return;
+  const last = new Date(y, m, 0).getDate();
+  try {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/checklist_closed_days`, {
+      method: "POST", headers: sbHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({ p_from: `${key}-01`, p_to: `${key}-${String(last).padStart(2,"0")}` })
+    });
+    if (!res.ok) return;
+    (await res.json()).forEach(r => closedDays.add(r.closed_date));
+    closedLoaded.add(key);
+  } catch (e) { /* 取得できなければ定休日表示なし */ }
+}
+
 async function sbGetRange(startStr, endStr) {
   const url = `${SUPABASE_URL}/rest/v1/${TABLE}?date=gte.${startStr}&date=lte.${endStr}&select=*&order=date.asc`;
   const res = await fetch(url, { headers: sbHeaders() });
@@ -531,6 +551,7 @@ function render() {
   const openLocked = !isKindEditable("open", currentDate);
   const closeLocked = !isKindEditable("close", currentDate);
 
+  document.getElementById("closedBanner").classList.toggle("hidden", !closedDays.has(currentDate));
   document.getElementById("lockBanner").classList.toggle("hidden", !dayLocked);
   document.getElementById("openTimeBanner").classList.toggle("hidden", dayLocked || !openLocked);
 
@@ -661,6 +682,8 @@ function goToDate(dateStr) {
   currentDoc = { open: [], close: [] };
   render();
   loadDate(dateStr);
+  const [cy, cm] = dateStr.split("-").map(Number);
+  loadClosedMonth(cy, cm).then(() => { if (currentDate === dateStr) render(); });
 }
 
 function shiftDate(days) {
@@ -1005,6 +1028,7 @@ async function loadMonth(y, m) {
   const start = `${y}-${pad2(m)}-01`;
   const end = `${y}-${pad2(m)}-${pad2(total)}`;
   let docsByDate = {};
+  await loadClosedMonth(y, m);
   try {
     const rows = await sbGetRange(start, end);
     rows.forEach(r => { docsByDate[r.date] = { open: r.open, close: r.close }; });
@@ -1013,6 +1037,14 @@ async function loadMonth(y, m) {
     statusEl.textContent = "月次データの取得に失敗しました";
   }
 
+  // 定休日はチェックが無ければ分母から除く(定休日に営業してチェックを入れた日は分母に含める)
+  let closedCount = 0;
+  for (let d = 1; d <= total; d++) {
+    const k = `${y}-${pad2(m)}-${pad2(d)}`, rc = docsByDate[k] || {};
+    if (closedDays.has(k) && !(rc.open || []).some(Boolean) && !(rc.close || []).some(Boolean)) closedCount++;
+  }
+  document.getElementById("monthDaysTotal").textContent = total - closedCount;
+  document.getElementById("monthDaysTotal2").textContent = total - closedCount;
   const todayS = businessDateStr(new Date());
   let openDoneDays = 0;
   let closeDoneDays = 0;
@@ -1036,8 +1068,13 @@ async function loadMonth(y, m) {
     if (wd === 6) rowClass += " weekend-sat";
     if (wd === 0) rowClass += " weekend-sun";
     if (dStr > todayS) rowClass += " future";
+    const isClosed = closedDays.has(dStr);
+    if (isClosed) rowClass += " closed";
     row.className = rowClass;
-    row.innerHTML = `
+    row.innerHTML = isClosed && !openDone && !closeDone ? `
+      <div class="day-num"><div class="n">${day}</div><div class="w">${WEEKDAYS[wd]}</div></div>
+      <div class="bars"><div class="mini-pill">🏖 定休日</div></div>
+    ` : `
       <div class="day-num"><div class="n">${day}</div><div class="w">${WEEKDAYS[wd]}</div></div>
       <div class="bars">
         <div class="mini-pill ${openComplete ? 'open-done' : ''}">開 ${openDone}/${OPEN_ITEMS.length}</div>
