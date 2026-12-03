@@ -1971,11 +1971,13 @@ function toggleCashHistoryDetail(date){
 // 出金を小口現金の入金として経費帳(petty_cashテーブル)に連動記録する
 async function linkTransferToPettyCash(amount, note){
   try{
-    const rows = await sdb.insert('petty_cash', [{
-      date: todayStr(), type: '入金', amount: amount,
-      memo: note ? `レジから移動 - ${note}` : 'レジから移動'
-    }]);
-    return Array.isArray(rows) && rows[0] ? rows[0].id : null;
+    // 小口現金テーブルは店主・経理のみ直接書き込めるため、店員でも使える専用の関数(pos_petty_in)経由で登録する
+    const { data, error } = await sb.rpc('pos_petty_in', {
+      p_date: todayStr(), p_amount: amount,
+      p_memo: note ? `レジから移動 - ${note}` : 'レジから移動'
+    });
+    if(error) throw new Error(error.message||String(error));
+    return data || null;
   }catch(e){
     console.error('petty cash link insert failed', e);
     showToast('レジ金移動は記録しましたが、小口現金への反映に失敗しました: '+e.message,'error');
@@ -1985,7 +1987,8 @@ async function linkTransferToPettyCash(amount, note){
 async function unlinkTransferFromPettyCash(pettyCashId){
   if(!pettyCashId) return;
   try{
-    await sdb.delete('petty_cash', [['id','eq',pettyCashId]]);
+    const { error } = await sb.rpc('pos_petty_in_cancel', { p_id: pettyCashId });
+    if(error) throw new Error(error.message||String(error));
   }catch(e){
     console.error('petty cash link delete failed', e);
     showToast('小口現金側の記録の削除に失敗しました: '+e.message,'error');
