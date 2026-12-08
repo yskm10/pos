@@ -643,13 +643,17 @@ async function arriveResv(rid,tid){
   if(!r) return;
   const t=STATE.tables.find(x=>x.id===tid);
   const canLink=custReady()&&r.customer_id&&t&&!t.customer_id;
-  if(!confirm(`${r.guest_name||''}様 ${minHM(r.start_min)} ${r.party_size}名\n\n来店処理をします。\n・予約を「来店済」にします\n${canLink?'・このテーブルにお客様を紐づけます':''}`)) return;
+  const openIt=!!(t&&t.status==='空席');
+  if(!confirm(`${r.guest_name||''}様 ${minHM(r.start_min)} ${r.party_size}名\n\n来店処理をします。\n・予約を「来店済」にします\n${openIt?'・このテーブルを使用中にします\n':''}${canLink?'・このテーブルにお客様を紐づけます':''}`)) return;
   try{
     const { data, error } = await sb.rpc('set_reservation_status',{ p_id:r.id, p_status:'seated' });
     if(error||!(data&&data.ok)){ showToast('来店処理ができませんでした。予約画面から操作してください','error'); return; }
   }catch(e){ showToast('来店処理ができませんでした: '+e.message,'error'); return; }
   STATE.resvToday=(STATE.resvToday||[]).filter(x=>x.id!==r.id);
-  if(canLink) await syncTable(tid,{customer_id:r.customer_id});
+  const patch={};
+  if(openIt){ patch.status='使用中'; patch.opened_at=new Date().toISOString(); } // 来店処理=着席なので、空席なら使用中にする(来店時刻としても記録される)
+  if(canLink) patch.customer_id=r.customer_id;
+  if(Object.keys(patch).length) await syncTable(tid,patch);
   showToast(`${r.guest_name||''}様を来店済にしました`);
   render();
 }
@@ -688,7 +692,7 @@ async function resetTable(id){
 }
 async function selectTable(id){
   const t = STATE.tables.find(t=>t.id===id);
-  if(t.status==='空席') await syncTable(id,{status:'使用中',opened_at:new Date().toISOString()});
+  // 空席のテーブルを開いても、注文が入るまでは「使用中」にしない(最初の注文を入れた時に使用中になる。doAddItem)
   STATE.selId = id;
   STATE.view = 'order';
   STATE.orderCat = 'すべて';
@@ -1017,7 +1021,9 @@ async function doAddItem(item, selectedOpts, extraPrice=0){
   const newOrder = ex
     ? order.map(o=>o.id===item.id&&!o.served&&JSON.stringify(o.selectedOpts||[])==optKey?{...o,qty:o.qty+1}:o)
     : [...order,{uid:Date.now()+'_'+Math.random().toString(36).slice(2,7),id:item.id,name:item.name,price:finalPrice,basePrice:item.price,extraPrice:extraPrice||0,selectedOpts,category:item.category,qty:1,served:false}];
-  await syncTable(STATE.selId,{order_json:JSON.stringify(newOrder)});
+  // 空席のテーブルに最初の注文が入った時に、はじめて「使用中」にする(opened_atもこの時刻=最初の入力時刻)
+  const firstPatch = t.status==='空席' ? {status:'使用中',opened_at:new Date().toISOString()} : {};
+  await syncTable(STATE.selId,{order_json:JSON.stringify(newOrder),...firstPatch});
 }
 async function removeItem(itemUid){
   const t = STATE.tables.find(t=>t.id===STATE.selId);
@@ -1036,7 +1042,12 @@ async function markServed(tableId,itemUid){
   await syncTable(tableId,{order_json:JSON.stringify(order)});
 }
 function goCheckout(){syncTable(STATE.selId,{status:'会計待ち'});STATE.view='checkout';STATE.checkoutMethod='現金';STATE.checkoutReceived='';STATE.checkoutGuests='';render();}
-function goBack(){STATE.view='tables';STATE.selId=null;render();}
+function goBack(){
+  // 注文が無いまま戻る空席テーブルに、お客様だけ紐づいた状態を残さない(次に使う時に引き継がれないように)
+  const t=STATE.tables.find(x=>x.id===STATE.selId);
+  if(t&&t.status==='空席'&&custReady()&&t.customer_id&&JSON.parse(t.order_json||'[]').length===0) syncTable(t.id,cpatch({}));
+  STATE.view='tables';STATE.selId=null;render();
+}
 
 // ═══════════════════════════════════════════
 // ビュー: 会計
