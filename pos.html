@@ -348,8 +348,12 @@ const sdb = {
 async function loadResv(){
   try{
     const d=todayStr();
-    const rs=await sdb.get('reservations',[['business_date','eq',d],['status','eq','reserved']],'start_min');
-    if(!Array.isArray(rs)){ return; }
+    try{ await sb.rpc('reservation_auto_arrive'); }catch(e){} // 売上の客名と一致した予約を来店済にする(失敗しても続行)
+    const all=await sdb.get('reservations',[['business_date','lte',d],['status','eq','reserved']],'start_min');
+    if(!Array.isArray(all)){ return; }
+    const rs=all.filter(r=>r.business_date===d);
+    // 予約時刻から2時間以上たっても「予約中」のまま=来店済/キャンセルの処理待ち
+    STATE.resvUnproc=all.filter(r=>(Date.now()-new Date(r.business_date+'T00:00:00+09:00').getTime())/60000 > (Number(r.start_min)||0)+120);
     let rt=[];
     if(rs.length){ const r2=await sdb.get('reservation_tables',[['reservation_id','in','('+rs.map(r=>r.id).join(',')+')']]); rt=Array.isArray(r2)?r2:[]; }
     STATE.resvToday=rs.map(r=>({...r,tids:rt.filter(x=>x.reservation_id===r.id).map(x=>x.table_id)}));
@@ -362,6 +366,11 @@ function resvStillShown(r){
   const base=new Date(todayStr()+'T00:00:00+09:00').getTime();
   const nowMin=(Date.now()-base)/60000;
   return nowMin <= (Number(r.start_min)||0)+120;
+}
+function unprocBanner(){
+  const n=(STATE.resvUnproc||[]).length;
+  if(!n) return '';
+  return `<div class="card" onclick="location.href='https://yskm10.github.io/pos/reservation.html'" style="margin-bottom:12px;border-left:3px solid #f5a623;cursor:pointer;"><div style="color:#f5a623;font-weight:800;font-size:14px;">⚠ 予約の未処理 ${n}件</div><div style="color:#9ca3af;font-size:12px;margin-top:4px;">予約時刻から2時間以上たっても「予約中」のままです。タップして、来店済かキャンセルかを決めてください。</div></div>`;
 }
 function resvOfTable(id){ return (STATE.resvToday||[]).filter(r=>(r.all_tables||r.tids.includes(id))&&resvStillShown(r)); }
 setInterval(()=>{ if(ACCESS_TOKEN&&!document.hidden){ loadResv().then(()=>{ if(STATE.view==='tables') render(); }); } },120000);
@@ -680,7 +689,7 @@ function viewTables(){
       ${resetBtn}
     </div>`;
   }).join('');
-  return `<div><h2>テーブル一覧</h2><div class="grid-tables">${cards}</div></div>`;
+  return `<div><h2>テーブル一覧</h2>${unprocBanner()}<div class="grid-tables">${cards}</div></div>`;
 }
 
 
@@ -1933,7 +1942,7 @@ function viewCash(){
     content=cashRcvBanner()+content;
   }
 
-  return `<div style="max-width:760px;"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;"><h2 style="margin-bottom:0;">レジ金管理${STATE.viewOnly?'<span style="color:#6b7280;font-size:12px;font-weight:400;margin-left:8px;">（閲覧のみ）</span>':''}</h2>${STATE.viewOnly?'':`<button class="btn-ghost" onclick="openCashDrawer()" style="padding:8px 18px;font-size:14px;">🔓 ドロワーを開く</button>`}</div><div style="display:flex;gap:6px;margin-bottom:20px;">${tabBtns}</div>${content}</div>`;
+  return `<div style="max-width:760px;">${unprocBanner()}<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;"><h2 style="margin-bottom:0;">レジ金管理${STATE.viewOnly?'<span style="color:#6b7280;font-size:12px;font-weight:400;margin-left:8px;">（閲覧のみ）</span>':''}</h2>${STATE.viewOnly?'':`<button class="btn-ghost" onclick="openCashDrawer()" style="padding:8px 18px;font-size:14px;">🔓 ドロワーを開く</button>`}</div><div style="display:flex;gap:6px;margin-bottom:20px;">${tabBtns}</div>${content}</div>`;
 }
 
 function updateOpenCount(v,val){

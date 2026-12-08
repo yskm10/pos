@@ -133,6 +133,7 @@ const FEE_ST = { none: 'なし', unbilled: '未請求', billed: '請求済', pai
 const ROLE_JP = { owner: '店主', manager: '店長', staff: 'スタッフ' };
 const CHANNEL = { phone: '電話', line: 'LINE', walkin: '来店', other: 'その他', tabelog: '食べログ' };
 let mailLog = []; // 食べログ予約メールの「要確認」(自動で取り込めなかったもの)
+let unproc = []; // 予約時刻から2時間以上たっても「予約中」のままの予約(来店済/キャンセルの処理待ち)
 
 let ME = null, cfg = { normal_minutes: 120, course_minutes: 150, private_minutes: 180, timeline_start_min: 960, timeline_end_min: 1560 };
 let view = 'day', curDate = null, month = null;
@@ -246,6 +247,11 @@ async function fetchDay(date) {
 // ---- 日別 ----
 async function loadDay(my) {
   await loadTables();
+  try { await sb.rpc('reservation_auto_arrive'); } catch (e) { /* 売上の客名と一致した予約を来店済にする。失敗しても続行 */ }
+  try {
+    const up = await sb.from('reservations').select('id,business_date,start_min,guest_name,party_size,kind,channel').eq('status', 'reserved').lte('business_date', bizToday()).order('business_date').order('start_min');
+    unproc = ((up && up.data) || []).filter(r => (Date.now() - new Date(r.business_date + 'T00:00:00+09:00').getTime()) / 60000 > r.start_min + 120);
+  } catch (e) { unproc = []; }
   const [{ rs, map }, cd] = await Promise.all([fetchDay(curDate), sb.from('shop_closed_days').select('*').eq('date', curDate)]);
   if (my !== loadSeq) return;
   resv = rs; rtMap = map; dayCache[curDate] = { rs, map };
@@ -275,11 +281,21 @@ function renderDay() {
   if (cl) html += `<div class="card" style="background:#2a1a1a;border-color:#5a2323;"><span class="tag closed">定休日</span> ${esc(cl.note || '')}<div class="note">定休日にも予約は入れられます(シフト画面にも反映されます)</div>${canEditClosed() ? `<button class="today" style="margin-top:8px" onclick="setClosed('${curDate}',false)">定休日を解除</button>` : ''}</div>`;
   else if (canEditClosed()) html += `<div style="text-align:right;margin:-4px 0 8px"><button class="today" onclick="setClosed('${curDate}',true)">この日を定休日にする</button></div>`;
   html += `<div class="sum"><div class="box"><div class="v">${live.length}</div><div class="k">予約(組)</div></div><div class="box"><div class="v">${people}</div><div class="k">人数</div></div><div class="box"><div class="v">${live.filter(r => r.kind !== 'normal').length}</div><div class="k">コース・貸切</div></div></div>`;
+  if (unproc.length) html += `<div class="card" style="background:#2a2412;border-color:#6b5a1f;"><div style="font-weight:700;margin-bottom:6px;">⚠ 予約の未処理 ${unproc.length}件</div><div class="note" style="margin-bottom:8px;">予約時刻から2時間以上たっても「予約中」のままの予約です。来店したか、キャンセルかを決めてください(食べログの来店・キャンセルの確認にも使います)。</div>${unproc.slice(0, 12).map(r => `<div style="border-top:1px solid #4a3f1a;padding:8px 0;"><div style="font-size:13px;"><b>${esc(r.business_date.slice(5).replace('-', '/'))} ${fmtMin(r.start_min)}</b> ${esc(r.guest_name)}様 ${r.party_size}名 <span class="note">${CHANNEL[r.channel] || ''}${r.kind !== 'normal' ? ' ・' + KIND[r.kind] : ''}</span></div><div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap;"><button class="today" onclick="procUnproc(${r.id},'seated')">来店済</button><button class="today" onclick="procUnproc(${r.id},'cancelled')">キャンセル</button><button class="today" onclick="procUnproc(${r.id},'no_show')">無断キャンセル</button></div></div>`).join('')}${unproc.length > 12 ? `<div class="note">ほか ${unproc.length - 12}件(処理すると続きが出ます)</div>` : ''}</div>`;
   if (mailLog.length) html += `<div class="card" style="background:#2a2412;border-color:#6b5a1f;"><div style="font-weight:700;margin-bottom:6px;">📧 食べログのメール 要確認 ${mailLog.length}件</div><div class="note" style="margin-bottom:8px;">自動では予約にできなかったメールです。食べログの管理画面で内容を確認し、必要なら予約を手で入れてから「確認済み」を押してください。</div>${mailLog.map(m => `<div style="border-top:1px solid #4a3f1a;padding:8px 0;"><div style="font-size:13px;">${esc(m.subject || '')}</div><div class="note">${esc(m.result === 'error' ? 'エラー: ' : '')}${esc(m.note || '')}${m.external_id ? ' / ' + esc(m.external_id) : ''}</div>${m.body ? `<details style="margin:4px 0;"><summary class="note">メール本文を見る</summary><pre style="white-space:pre-wrap;font-size:11px;color:#c9c9d6;">${esc(m.body)}</pre></details>` : ''}<button class="today" onclick="reviewMail(${m.id})">確認済み</button></div>`).join('')}</div>`;
   html += `<button class="addbtn" onclick="openEditor(null)">＋ 予約を入れる</button>`;
   html += renderTimeline();
   html += `<div class="card">` + (resv.length ? resv.map(resRow).join('') : '<div class="note">この日の予約はまだありません</div>') + `</div>`;
   document.getElementById('app').innerHTML = html;
+}
+async function procUnproc(id, st) {
+  const r = unproc.find(x => x.id === id);
+  if (st === 'no_show' && !confirm(`${r ? r.guest_name : ''}様を「無断キャンセル」にします。コース・貸切の予約はキャンセル料の対象になります。よろしいですか?`)) return;
+  const { data, error } = await sb.rpc('set_reservation_status', { p_id: id, p_status: st });
+  if (error || !(data && data.ok)) return toast('変更できませんでした');
+  unproc = unproc.filter(x => x.id !== id);
+  toast((STATUS[st] || '') + 'にしました' + (data.fee_pct > 0 ? `(キャンセル料の目安 ${data.fee_pct}%)` : ''));
+  await loadView(true);
 }
 async function reviewMail(id) {
   const { data, error } = await sb.rpc('review_mail_log', { p_id: id });
@@ -821,6 +837,7 @@ async function saveRes(force, override) {
     if (confirm(`同じ席・時間に別の予約があります(${c})。\nそれでも保存しますか?`)) return saveRes(true, override);
     return;
   }
+  if (code === 'duplicate') return alert('同じ日時に、同じお客様の予約がすでにあります。\n二重の受付になるため、保存できません。\n(変更する場合は、既存の予約を開いて直してください)');
   if (code === 'stopped') return alert('この電話番号のお客様は、受付停止中です。' + (data.reason ? '\n理由: ' + data.reason : '') + '\n\n予約は入れられません。店主に確認してください。');
   if (code === 'stopped_need_reason') {
     const why = prompt('このお客様は受付停止中です' + (data.reason ? '(' + data.reason + ')' : '') + '。\nそれでも受け付ける場合は、理由を入力してください(記録に残ります)');
