@@ -8,7 +8,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;800&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
-/* ===== UIトークン v1(Issue #2・2026-12-10) ※このブロックは keiei-dashboard / shift / reservation で同一。変更するときは全ファイルを揃える =====
+/* ===== UIトークン v1.1(Issue #2・2026-12-10) ※このブロックは keiei-dashboard / shift / reservation で同一。変更するときは全ファイルを揃える =====
    参考: Airレジ(ライト基調・青アクセント・白カード)。状態色は状態表示専用。 */
 :root{
   /* 面・線 */
@@ -17,8 +17,9 @@
   --text:#1C2B33; --muted:#5C7180; --sub:#33424D;
   /* アクセント: 押せる場所・選択中・主要ボタンだけ。
      --accent は塗り・枠線用。文字に使うときは --accent-ink(白地5.2:1)。
-     白文字を載せる塗りは --accent-solid(いまは --accent と同じ。白文字は3.1:1しかないため、濃くしたいときはここだけ #0073AD に変える=白文字5.2:1) */
-  --accent:#0099E5; --accent-solid:#0099E5; --accent-ink:#0072B0; --accent-bg:#E5F4FC; --on-accent:#FFFFFF;
+     白文字を載せる塗り(ボタン・選択中)は --accent-solid #0073AD(白文字5.2:1。森さん決定 2026-12-10)。
+     明るい --accent #0099E5(白文字3.1:1)は、文字を載せない装飾(下線・枠線・淡い背景)だけに使う */
+  --accent:#0099E5; --accent-solid:#0073AD; --accent-ink:#0072B0; --accent-bg:#E5F4FC; --on-accent:#FFFFFF;
   /* 状態色(状態表示専用)。-bg は淡い背景、-ink はその背景に載せる文字 */
   --ok:#1E7D46;     --ok-bg:#E6F4EA;     --ok-ink:#17653A;
   --warn:#B97E0E;   --warn-bg:#FDF3DC;   --warn-ink:#8A5A00;
@@ -117,7 +118,8 @@
   .login-card h2{font-size:var(--fs-title);font-weight:800;margin:0 0 4px;}
   .login-card p{font-size:var(--fs-aux);color:var(--muted);margin:0 0 20px;}
   .login-card .field{text-align:left;}
-  .logout-btn{position:absolute;top:8px;right:8px;background:none;border:none;color:var(--muted);font-size:20px;cursor:pointer;text-decoration:none;min-width:var(--tap);min-height:var(--tap);display:inline-flex;align-items:center;justify-content:center;}
+  .roll-actions{position:absolute;top:6px;right:8px;display:flex;align-items:flex-start;}
+  .logout-btn{box-sizing:border-box;width:var(--tap);height:var(--tap);padding:0;margin:0;background:none;border:none;color:var(--muted);font-size:20px;line-height:var(--tap);text-align:center;cursor:pointer;text-decoration:none;}
 </style>
 </head>
 <body>
@@ -143,8 +145,10 @@
 </div>
 
 <div class="roll" style="position:relative;">
-  <button class="logout-btn" id="logoutBtn" style="display:none;right:52px;" onclick="location.reload()" title="更新">🔄</button>
-  <a class="logout-btn" id="logoutBtn2" style="display:none;" href="./home.html" title="ホームへ">🏠</a>
+  <div class="roll-actions">
+    <button class="logout-btn" id="logoutBtn" style="display:none;" onclick="location.reload()" title="更新">🔄</button>
+    <a class="logout-btn" id="logoutBtn2" style="display:none;" href="./home.html" title="ホームへ">🏠</a>
+  </div>
   <h1>経営ダッシュボード</h1>
   <p>店主専用</p>
 </div>

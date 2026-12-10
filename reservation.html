@@ -6,7 +6,7 @@
 <title>予約管理</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
-/* ===== UIトークン v1(Issue #2・2026-12-10) ※このブロックは keiei-dashboard / shift / reservation で同一。変更するときは全ファイルを揃える =====
+/* ===== UIトークン v1.1(Issue #2・2026-12-10) ※このブロックは keiei-dashboard / shift / reservation で同一。変更するときは全ファイルを揃える =====
    参考: Airレジ(ライト基調・青アクセント・白カード)。状態色は状態表示専用。 */
 :root{
   /* 面・線 */
@@ -15,8 +15,9 @@
   --text:#1C2B33; --muted:#5C7180; --sub:#33424D;
   /* アクセント: 押せる場所・選択中・主要ボタンだけ。
      --accent は塗り・枠線用。文字に使うときは --accent-ink(白地5.2:1)。
-     白文字を載せる塗りは --accent-solid(いまは --accent と同じ。白文字は3.1:1しかないため、濃くしたいときはここだけ #0073AD に変える=白文字5.2:1) */
-  --accent:#0099E5; --accent-solid:#0099E5; --accent-ink:#0072B0; --accent-bg:#E5F4FC; --on-accent:#FFFFFF;
+     白文字を載せる塗り(ボタン・選択中)は --accent-solid #0073AD(白文字5.2:1。森さん決定 2026-12-10)。
+     明るい --accent #0099E5(白文字3.1:1)は、文字を載せない装飾(下線・枠線・淡い背景)だけに使う */
+  --accent:#0099E5; --accent-solid:#0073AD; --accent-ink:#0072B0; --accent-bg:#E5F4FC; --on-accent:#FFFFFF;
   /* 状態色(状態表示専用)。-bg は淡い背景、-ink はその背景に載せる文字 */
   --ok:#1E7D46;     --ok-bg:#E6F4EA;     --ok-ink:#17653A;
   --warn:#B97E0E;   --warn-bg:#FDF3DC;   --warn-ink:#8A5A00;
@@ -225,7 +226,7 @@ function toast(msg) {
 }
 
 // ---- 起動 ----
-function parseHash() { const h = location.hash.replace('#', ''); view = ['day', 'month', 'fee', 'cust', 'set'].includes(h) ? h : 'day'; if ((view === 'cust' || view === 'set') && !isOwner()) view = 'day'; if (view === 'fee' && !isAdmin()) view = 'day'; }
+function parseHash() { const h = location.hash.replace('#', ''); view = ['day', 'month', 'fee', 'cust', 'set'].includes(h) ? h : 'month'; if ((view === 'cust' || view === 'set') && !isOwner()) view = 'month'; if (view === 'fee' && !isAdmin()) view = 'month'; }
 async function init() {
   const { data: { session } } = await sb.auth.getSession();
   if (!session) return showMsg('ログインが必要です。<br>ホーム画面でログインしてから開いてください。');
@@ -379,7 +380,16 @@ function goToday() { curDate = bizToday(); loadView(false); }
 function pickDay(v) { if (v) { curDate = v; loadView(false); } }
 
 // ---- 月 ----
+// 月表示でも「予約の未処理」の件数を出すための読み込み(処理そのものは日別の画面で行う)
+async function loadUnprocCount() {
+  try { await sb.rpc('reservation_auto_arrive'); } catch (e) { /* 失敗しても続行 */ }
+  try {
+    const up = await sb.from('reservations').select('id,business_date,start_min').eq('status', 'reserved').lte('business_date', bizToday());
+    unproc = ((up && up.data) || []).filter(r => (Date.now() - new Date(r.business_date + 'T00:00:00+09:00').getTime()) / 60000 > r.start_min + 120);
+  } catch (e) { unproc = []; }
+}
 async function loadMonth(my) {
+  await loadUnprocCount();
   const first = `${month.y}-${pad2(month.m)}-01`, n = new Date(Date.UTC(month.y, month.m, 0)).getUTCDate(), last = `${month.y}-${pad2(month.m)}-${pad2(n)}`;
   const [r, c] = await Promise.all([
     sb.from('reservations').select('id,business_date,party_size,status,kind').gte('business_date', first).lte('business_date', last),
@@ -390,6 +400,7 @@ async function loadMonth(my) {
   const cl = {}; ((c && c.data) || []).forEach(x => (cl[x.date] = x)); monthClosed = cl;
   const lead = dow(first), today = bizToday();
   let html = `<div class="datenav"><button onclick="moveMonth(-1)">◀</button><div class="label">${month.y}年${month.m}月</div><button onclick="moveMonth(1)">▶</button></div>`;
+  if (unproc.length) html += `<div class="card warn"><h3 class="ct">⚠ 予約の未処理 ${unproc.length}件</h3><div class="note" style="margin-bottom:8px;">予約時刻から2時間以上たっても「予約中」のままの予約があります。来店したか、キャンセルかを、日別の画面で決めてください。</div><button class="today go" onclick="location.hash='#day'">日別で処理する</button></div>`;
   if (canEditClosed()) html += `<div class="card" style="padding:10px"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
     <button class="today ${closedEdit ? 'on-danger' : ''}" onclick="toggleClosedEdit()">${closedEdit ? '✔ 定休日の編集中(タップで終了)' : '定休日を編集する'}</button></div>
     ${closedEdit ? `<div class="note" style="margin-top:6px">日付をタップすると、定休日のオン・オフを切り替えます。</div>
