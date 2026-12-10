@@ -5,97 +5,119 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>経営ダッシュボード</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@500;700&family=Noto+Sans+JP:wght@400;500;700&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;800&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
-  :root{
-    --paper:#F3EEE0; --paper-dark:#E8E1CC; --ink:#1C2333; --ink-soft:#5B5546;
-    --stamp:#A82C2C; --stamp-dark:#7E1F1F; --sage:#4A6B5A; --line:#D8D0B8; --white:#FBF9F3;
-  }
+/* ===== UIトークン v1(Issue #2・2026-12-10) ※このブロックは keiei-dashboard / shift / reservation で同一。変更するときは全ファイルを揃える =====
+   参考: Airレジ(ライト基調・青アクセント・白カード)。状態色は状態表示専用。 */
+:root{
+  /* 面・線 */
+  --bg:#FFFFFF; --card:#F5F9FC; --line:#D9E6EF;
+  /* 文字(--text 14.6:1 / --muted 白地5.1:1・カード地4.8:1) */
+  --text:#1C2B33; --muted:#5C7180; --sub:#33424D;
+  /* アクセント: 押せる場所・選択中・主要ボタンだけ。
+     --accent は塗り・枠線用。文字に使うときは --accent-ink(白地5.2:1)。
+     白文字を載せる塗りは --accent-solid(いまは --accent と同じ。白文字は3.1:1しかないため、濃くしたいときはここだけ #0073AD に変える=白文字5.2:1) */
+  --accent:#0099E5; --accent-solid:#0099E5; --accent-ink:#0072B0; --accent-bg:#E5F4FC; --on-accent:#FFFFFF;
+  /* 状態色(状態表示専用)。-bg は淡い背景、-ink はその背景に載せる文字 */
+  --ok:#1E7D46;     --ok-bg:#E6F4EA;     --ok-ink:#17653A;
+  --warn:#B97E0E;   --warn-bg:#FDF3DC;   --warn-ink:#8A5A00;
+  --danger:#C62828; --danger-bg:#FBE9E9; --danger-ink:#C62828;
+  /* カレンダーの曜日色(日曜・祝日=警告色、土曜=アクセント文字色) */
+  --sun:#C62828; --sat:#0072B0;
+  /* 文字サイズ・行間 */
+  --fs-body:16px; --fs-aux:14px; --fs-num:28px; --fs-title:20px; --lh:1.5;
+  /* タップ領域・余白・角丸 */
+  --tap:44px; --tap-main:48px; --pad:16px; --radius:12px;
+  --font:'Noto Sans JP','Hiragino Sans','Hiragino Kaku Gothic ProN','Yu Gothic UI','Yu Gothic',Meiryo,sans-serif;
+}
   *{box-sizing:border-box;}
-  body{margin:0;background:radial-gradient(ellipse at top, #FAF7EC 0%, var(--paper) 60%);
-    color:var(--ink);font-family:'Noto Sans JP',sans-serif;min-height:100vh;padding-bottom:60px;}
-  .roll{background:var(--ink);color:var(--paper);padding:28px 20px 22px;text-align:center;position:relative;}
-  .roll::after{content:"";position:absolute;left:0;right:0;bottom:-10px;height:20px;background:var(--ink);
-    clip-path:polygon(0 0,4% 100%,8% 0,12% 100%,16% 0,20% 100%,24% 0,28% 100%,32% 0,36% 100%,40% 0,44% 100%,48% 0,52% 100%,56% 0,60% 100%,64% 0,68% 100%,72% 0,76% 100%,80% 0,84% 100%,88% 0,92% 100%,96% 0,100% 100%);}
-  .roll h1{font-family:'Shippori Mincho',serif;font-size:24px;letter-spacing:.15em;margin:0 0 4px;font-weight:700;}
-  @media (max-width:520px){.roll{padding-top:44px;}}
-  .roll p{margin:0;font-size:11px;letter-spacing:.1em;opacity:.6;font-family:'JetBrains Mono',monospace;}
-  .tabs{display:flex;justify-content:center;gap:0;margin:26px auto 18px;max-width:900px;padding:0 12px;flex-wrap:wrap;}
-  .tab{flex:1;min-width:70px;text-align:center;padding:10px 4px;font-size:12.5px;font-weight:700;letter-spacing:.05em;
-    color:var(--ink-soft);border-bottom:2px solid var(--line);cursor:pointer;background:none;font-family:'Noto Sans JP',sans-serif;}
-  .tab.active{color:var(--stamp);border-bottom:2px solid var(--stamp);}
-  .wrap{max-width:1240px;margin:0 auto;padding:0 28px;}
-  .grid-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:18px;align-items:start;}
+  html{-webkit-text-size-adjust:100%;}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:var(--font);font-size:var(--fs-body);line-height:var(--lh);min-height:100vh;padding-bottom:60px;}
+  button,input,select,textarea{font-family:inherit;font-size:var(--fs-body);}
+  button{touch-action:manipulation;}
+  .roll{background:var(--bg);color:var(--text);padding:16px 20px 12px;text-align:center;position:relative;border-bottom:1px solid var(--line);}
+  .roll h1{font-size:var(--fs-title);margin:0;font-weight:800;line-height:1.4;}
+  .roll p{margin:0;font-size:var(--fs-aux);color:var(--muted);}
+  @media (max-width:520px){.roll{padding-top:16px;}}
+  .tabs{display:flex;justify-content:center;gap:0;margin:0 auto 16px;max-width:900px;padding:0 12px;flex-wrap:wrap;border-bottom:1px solid var(--line);}
+  .tab{flex:1;min-width:70px;min-height:var(--tap-main);text-align:center;padding:0 4px;font-size:var(--fs-aux);font-weight:700;
+    color:var(--muted);border:none;border-bottom:3px solid transparent;cursor:pointer;background:none;}
+  .tab.active{color:var(--accent-ink);border-bottom-color:var(--accent);}
+  .wrap{max-width:1240px;margin:0 auto;padding:0 20px;}
+  .grid-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;align-items:start;}
   .grid-cards .sum-block{margin-bottom:0;}
   .ledger-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:20px;align-items:start;}
-  .ratio{color:var(--ink-soft);font-size:11.5px;margin-left:8px;font-weight:400;font-family:'Noto Sans JP',sans-serif;}
+  .ratio{display:block;color:var(--muted);font-size:var(--fs-aux);text-align:right;font-weight:400;}
   .panel{display:none;}
   .panel.active{display:block;}
-  .btn{display:block;width:100%;padding:12px;border:none;border-radius:2px;font-family:'Noto Sans JP',sans-serif;
-    font-weight:700;font-size:14px;letter-spacing:.06em;cursor:pointer;margin-top:10px;}
-  .btn-primary{background:var(--ink);color:var(--paper);}
+  .btn{display:block;width:100%;min-height:var(--tap-main);padding:0 12px;border:none;border-radius:var(--radius);
+    font-weight:700;font-size:var(--fs-body);cursor:pointer;margin-top:10px;}
+  .btn-primary{background:var(--accent-solid);color:var(--on-accent);}
   .btn-primary:disabled{opacity:.4;cursor:default;}
-  .btn-stamp{background:var(--stamp);color:var(--white);}
-  .btn-ghost{background:none;color:var(--ink-soft);border:1px solid var(--line);}
-  .btn-sm{width:auto;padding:6px 12px;font-size:12px;margin:0;display:inline-block;}
+  .btn-accent{background:var(--accent-solid);color:var(--on-accent);}
+  .btn-ghost{background:var(--bg);color:var(--sub);border:1px solid var(--line);}
+  .btn-sm{white-space:nowrap;width:auto;min-height:var(--tap);padding:0 14px;font-size:var(--fs-aux);margin:0;display:inline-block;}
   .field{margin-top:12px;}
-  .field label{display:block;font-size:11px;color:var(--ink-soft);letter-spacing:.1em;margin-bottom:4px;font-weight:700;}
-  .field input,.field select{width:100%;padding:9px;border:1px solid var(--line);border-radius:2px;font-size:14px;
-    background:var(--white);font-family:'JetBrains Mono',monospace;color:var(--ink);}
-  .field select{font-family:'Noto Sans JP',sans-serif;}
+  .field label{display:block;font-size:var(--fs-aux);color:var(--muted);margin-bottom:4px;font-weight:700;}
+  .field input,.field select{width:100%;min-height:var(--tap);padding:8px 12px;border:1px solid var(--line);border-radius:10px;font-size:var(--fs-body);
+    background:var(--bg);color:var(--text);font-variant-numeric:tabular-nums;}
   .row2{display:flex;gap:10px;}
   .row2 .field{flex:1;}
-  .month-select{display:flex;align-items:center;justify-content:center;gap:16px;margin:6px 0 18px;}
-  .month-select button{background:none;border:none;font-size:20px;color:var(--ink-soft);cursor:pointer;}
-  .month-select span{font-family:'JetBrains Mono',monospace;font-weight:700;font-size:16px;letter-spacing:.05em;}
-  .sum-block{background:var(--white);padding:14px 16px;margin-bottom:14px;box-shadow:0 1px 3px rgba(0,0,0,.06);}
-  .sum-title{font-size:11px;color:var(--ink-soft);letter-spacing:.1em;margin-bottom:8px;font-weight:700;}
-  .sum-row{display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--line);font-size:13.5px;}
+  .month-select{display:flex;align-items:center;justify-content:center;gap:16px;margin:6px 0 16px;}
+  .month-select button{background:var(--card);border:1px solid var(--line);border-radius:50%;width:var(--tap);height:var(--tap);font-size:20px;color:var(--text);cursor:pointer;}
+  .month-select span{font-weight:800;font-size:18px;font-variant-numeric:tabular-nums;}
+  .sum-block{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:var(--pad);margin-bottom:14px;}
+  .sum-title{font-size:var(--fs-aux);color:var(--muted);margin-bottom:8px;font-weight:700;}
+  .sum-row{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--line);font-size:var(--fs-body);}
   .sum-row:last-child{border-bottom:none;}
-  .sum-row span:last-child{font-family:'JetBrains Mono',monospace;font-weight:600;}
-  .sum-row.neg span:last-child{color:var(--stamp);}
-  .sum-total{display:flex;justify-content:space-between;padding-top:10px;margin-top:4px;border-top:2px solid var(--ink);font-weight:700;font-size:16px;}
-  .sum-total span:last-child{font-family:'JetBrains Mono',monospace;}
-  .sum-total.up span:last-child{color:var(--sage);}
-  .sum-total.down span:last-child{color:var(--stamp);}
+  .sum-row>span:last-child{font-weight:700;text-align:right;font-variant-numeric:tabular-nums;}
+  .sum-row.neg>span:last-child{color:var(--danger);}
+  .sum-row.key{display:block;border-bottom:1px solid var(--line);padding-bottom:12px;}
+  .sum-row.key>span:first-child{display:block;font-size:var(--fs-aux);color:var(--muted);}
+  .sum-row.key>span:last-child{display:block;font-size:var(--fs-num);line-height:1.3;}
+  .sum-total{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding-top:12px;margin-top:4px;border-top:2px solid var(--text);font-weight:700;font-size:var(--fs-body);}
+  .sum-total>span:last-child{font-size:var(--fs-num);line-height:1.3;text-align:right;font-variant-numeric:tabular-nums;}
+  .sum-total.up>span:last-child{color:var(--ok);}
+  .sum-total.down>span:last-child{color:var(--danger);}
   .cat-group{margin-bottom:16px;}
-  .cat-head{display:flex;justify-content:space-between;font-size:12px;font-weight:700;color:var(--ink-soft);
-    letter-spacing:.05em;padding:6px 2px;border-bottom:2px solid var(--ink);}
-  .cat-head span:last-child{font-family:'JetBrains Mono',monospace;}
-  .pay-head{display:flex;justify-content:space-between;font-size:11px;font-weight:700;color:var(--sage);
-    letter-spacing:.05em;padding:8px 2px 3px;}
-  .pay-head span:last-child{font-family:'JetBrains Mono',monospace;}
-  .exp-row{display:flex;align-items:center;gap:8px;padding:9px 2px;border-bottom:1px solid var(--line);font-size:13px;background:var(--white);}
-  .exp-row.excluded{opacity:.4;}
+  .cat-head{display:flex;justify-content:space-between;font-size:var(--fs-body);font-weight:800;color:var(--sub);
+    padding:8px 2px;border-bottom:2px solid var(--text);}
+  .cat-head>span:last-child{font-variant-numeric:tabular-nums;}
+  .pay-head{display:flex;justify-content:space-between;font-size:var(--fs-aux);font-weight:700;color:var(--ok);
+    padding:8px 2px 4px;}
+  .pay-head>span:last-child{font-variant-numeric:tabular-nums;}
+  .exp-row{display:flex;align-items:center;gap:10px;padding:10px 2px;min-height:var(--tap);border-bottom:1px solid var(--line);font-size:var(--fs-body);background:var(--bg);}
+  .exp-row.excluded{opacity:.55;}
   .exp-row .exp-main{flex:1;min-width:0;}
   .exp-row .exp-vendor{font-weight:700;}
-  .exp-row .exp-meta{font-size:10.5px;color:var(--ink-soft);font-family:'JetBrains Mono',monospace;}
-  .exp-row .exp-amt{font-family:'JetBrains Mono',monospace;font-weight:700;white-space:nowrap;}
-  .exp-row input[type=checkbox]{width:18px;height:18px;flex-shrink:0;}
-  .master-item{display:flex;align-items:center;justify-content:space-between;padding:9px 2px;border-bottom:1px solid var(--line);font-size:14px;}
-  .master-item.inactive{opacity:.4;}
-  .master-add{display:flex;gap:8px;margin-top:12px;}
-  .master-add input{flex:1;padding:9px;border:1px solid var(--line);border-radius:2px;font-size:14px;background:var(--white);}
-  .section-title{font-family:'Shippori Mincho',serif;font-size:15px;margin:22px 0 8px;letter-spacing:.08em;}
+  .exp-row .exp-meta{font-size:var(--fs-aux);color:var(--muted);font-variant-numeric:tabular-nums;}
+  .exp-row .exp-amt{font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums;}
+  .exp-row input[type=checkbox]{width:24px;height:24px;flex-shrink:0;accent-color:var(--accent);}
+  .master-item{display:flex;align-items:center;justify-content:space-between;padding:10px 2px;min-height:var(--tap);border-bottom:1px solid var(--line);font-size:var(--fs-body);}
+  .master-item.inactive{opacity:.55;}
+  .master-add{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:12px;}
+  .master-add select{min-height:var(--tap);padding:0 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--text);font-size:var(--fs-body);}
+  .master-add input{flex:1 1 120px;min-width:0;min-height:var(--tap);padding:8px 12px;border:1px solid var(--line);border-radius:10px;font-size:var(--fs-body);background:var(--bg);color:var(--text);}
+  .section-title{font-size:18px;font-weight:800;margin:24px 0 8px;}
   .section-title:first-child{margin-top:0;}
-  .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--paper);
-    padding:10px 20px;border-radius:20px;font-size:13px;box-shadow:0 3px 10px rgba(0,0,0,.2);opacity:0;transition:opacity .3s;pointer-events:none;z-index:50;}
+  .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--text);color:#fff;
+    padding:12px 20px;border-radius:var(--radius);font-size:var(--fs-body);opacity:0;transition:opacity .3s;pointer-events:none;z-index:50;max-width:90vw;}
   .toast.show{opacity:1;}
-  .loading{text-align:center;padding:16px;font-size:12px;color:var(--ink-soft);font-family:'JetBrains Mono',monospace;}
-  .empty{text-align:center;color:var(--ink-soft);font-size:13px;padding:30px 10px;line-height:1.8;}
-  .err{color:var(--stamp);font-size:12px;margin-top:8px;}
-  .slot{border:2px dashed var(--line);border-radius:6px;background:var(--white);text-align:center;padding:28px 16px;cursor:pointer;}
-  .slot:hover{border-color:var(--stamp);}
-  .slot p{margin:0;font-size:13px;color:var(--ink-soft);letter-spacing:.05em;}
+  .loading{text-align:center;padding:16px;font-size:var(--fs-aux);color:var(--muted);}
+  .empty{text-align:center;color:var(--muted);font-size:var(--fs-body);padding:30px 10px;line-height:1.8;}
+  .err{color:var(--danger);font-size:var(--fs-aux);margin-top:8px;}
+  .slot{border:2px dashed var(--accent);border-radius:var(--radius);background:var(--accent-bg);text-align:center;padding:28px 16px;cursor:pointer;}
+  .slot:hover{background:#D3ECFA;}
+  .slot p{margin:0;font-size:var(--fs-body);color:var(--sub);}
   #payslipInput{display:none;}
-  .pay-card{background:var(--white);padding:14px;margin-top:12px;box-shadow:0 1px 3px rgba(0,0,0,.08);}
-  .login-screen{position:fixed;inset:0;background:var(--paper);z-index:200;display:flex;align-items:center;justify-content:center;padding:24px;}
-  .login-card{background:var(--white);padding:32px 24px;max-width:340px;width:100%;box-shadow:0 2px 12px rgba(0,0,0,.1);text-align:center;}
-  .login-card h2{font-family:'Shippori Mincho',serif;font-size:20px;margin:0 0 4px;letter-spacing:.1em;}
-  .login-card p{font-size:11px;color:var(--ink-soft);margin:0 0 20px;font-family:'JetBrains Mono',monospace;}
+  .pay-card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:var(--pad);margin-top:12px;}
+  .login-screen{position:fixed;inset:0;background:var(--bg);z-index:200;display:flex;align-items:center;justify-content:center;padding:24px;}
+  .login-card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:32px 24px;max-width:360px;width:100%;text-align:center;}
+  .login-card h2{font-size:var(--fs-title);font-weight:800;margin:0 0 4px;}
+  .login-card p{font-size:var(--fs-aux);color:var(--muted);margin:0 0 20px;}
   .login-card .field{text-align:left;}
-  .logout-btn{position:absolute;top:14px;right:14px;background:none;border:none;color:var(--paper);opacity:.85;font-size:18px;cursor:pointer;letter-spacing:.05em;font-family:'Noto Sans JP',sans-serif;text-decoration:none;padding:4px 6px;}
+  .logout-btn{position:absolute;top:8px;right:8px;background:none;border:none;color:var(--muted);font-size:20px;cursor:pointer;text-decoration:none;min-width:var(--tap);min-height:var(--tap);display:inline-flex;align-items:center;justify-content:center;}
 </style>
 </head>
 <body>
@@ -107,7 +129,7 @@
     <div class="field"><label>メールアドレス</label><input type="email" id="login-email" autocomplete="username"></div>
     <div class="field"><label>パスワード</label><input type="password" id="login-password" autocomplete="current-password"></div>
     <div id="loginErr"></div>
-    <button class="btn btn-stamp" id="loginBtn">ログイン</button>
+    <button class="btn btn-accent" id="loginBtn">ログイン</button>
   </div>
 </div>
 
@@ -115,16 +137,16 @@
   <div class="login-card">
     <h2>経営ダッシュボード</h2>
     <p>OWNER ONLY · MEDICOM</p>
-    <div style="font-size:13px;color:var(--ink-soft);line-height:1.8;margin:12px 0 20px;">このアカウントには経営ダッシュボードの閲覧権限がありません。</div>
+    <div style="font-size:var(--fs-body);color:var(--muted);line-height:1.8;margin:12px 0 20px;">このアカウントには経営ダッシュボードの閲覧権限がありません。</div>
     <a class="btn btn-ghost" href="./home.html" style="display:block;text-decoration:none;text-align:center;">ホームへ戻る</a>
   </div>
 </div>
 
 <div class="roll" style="position:relative;">
-  <button class="logout-btn" id="logoutBtn" style="display:none;right:50px;" onclick="location.reload()" title="更新">🔄</button>
+  <button class="logout-btn" id="logoutBtn" style="display:none;right:52px;" onclick="location.reload()" title="更新">🔄</button>
   <a class="logout-btn" id="logoutBtn2" style="display:none;" href="./home.html" title="ホームへ">🏠</a>
-  <h1>経 営 ダッシュボード</h1>
-  <p>OWNER ONLY · MEDICOM</p>
+  <h1>経営ダッシュボード</h1>
+  <p>店主専用</p>
 </div>
 
 <div class="tabs">
@@ -153,7 +175,7 @@
       <span id="monthLabelL"></span>
       <button onclick="shiftMonth(1)">›</button>
     </div>
-    <div style="font-size:11px;color:var(--ink-soft);margin-bottom:10px;">✓を外すとその月の集計から除外されます(登録自体は消えません)</div>
+    <div style="font-size:var(--fs-aux);color:var(--muted);margin-bottom:10px;">✓を外すとその月の集計から除外されます(登録自体は消えません)</div>
     <div id="ledgerArea"><div class="loading">読み込み中...</div></div>
   </div>
 
@@ -175,7 +197,7 @@
       <div class="field"><label>対象月</label><input type="month" id="manualPayMonth"></div>
     </div>
     <div class="field"><label>支給額</label><input type="number" id="manualPayAmount" placeholder="例: 220000"></div>
-    <button class="btn btn-stamp" onclick="addManualPayroll()">登録する</button>
+    <button class="btn btn-accent" onclick="addManualPayroll()">登録する</button>
 
     <div class="section-title">この月の登録済み給与</div>
     <div class="month-select">
@@ -200,7 +222,7 @@
       <div>
         <div class="section-title">従業員マスタ</div>
         <div id="staffArea"><div class="loading">読み込み中...</div></div>
-        <div style="font-size:10.5px;color:var(--ink-soft);margin-top:10px;">ログインメールを登録すると経費帳の一覧に名前が表示され、本人がホーム画面(home.html)でアカウント作成後にここで役割を割り当てるとログインできるようになります(未登録でもOK)</div>
+        <div style="font-size:var(--fs-aux);color:var(--muted);margin-top:10px;">ログインメールを登録すると経費帳の一覧に名前が表示され、本人がホーム画面(home.html)でアカウント作成後にここで役割を割り当てるとログインできるようになります(未登録でもOK)</div>
         <div class="master-add">
           <input type="text" id="newStaffName" placeholder="新しい従業員名">
           <input type="email" id="newStaffEmail" placeholder="ログインメール(任意)">
@@ -208,7 +230,7 @@
         </div>
 
         <div class="section-title" style="margin-top:26px;">ログインアカウントを新規作成</div>
-        <div style="font-size:10.5px;color:var(--ink-soft);margin-bottom:8px;">本人の自己登録を待たず、ここで仮パスワード付きのログインアカウントを即発行できます。発行後、メールアドレスと仮パスワードを本人に伝えてください(本人が後で自分でパスワードを変更できます)</div>
+        <div style="font-size:var(--fs-aux);color:var(--muted);margin-bottom:8px;">本人の自己登録を待たず、ここで仮パスワード付きのログインアカウントを即発行できます。発行後、メールアドレスと仮パスワードを本人に伝えてください(本人が後で自分でパスワードを変更できます)</div>
         <div class="field"><label>名前</label><input type="text" id="newAcctName" placeholder="例: 山田太郎"></div>
         <div class="row2">
           <div class="field"><label>ログインメール</label><input type="email" id="newAcctEmail" placeholder="example@mail.com"></div>
@@ -229,37 +251,37 @@
           </div>
         </div>
         <div id="newAcctMsg"></div>
-        <button class="btn btn-stamp" id="newAcctBtn" onclick="createStaffAccount()">アカウントを作成</button>
+        <button class="btn btn-accent" id="newAcctBtn" onclick="createStaffAccount()">アカウントを作成</button>
       </div>
     </div>
     <div class="section-title">シフトの定休日</div>
-    <div style="font-size:11px;color:var(--ink-soft);margin-bottom:8px;">定休日は、シフト画面(📅 シフト)で日付をタップして登録します(毎週◯曜の一括登録もできます)。登録できるのは、今は店主だけです。店長にも任せるときは、下をオンにしてください。</div>
-    <label style="display:flex;align-items:center;gap:8px;font-size:13px;margin-bottom:22px;"><input type="checkbox" id="mgrClosedEdit" onchange="saveMgrClosedEdit(this.checked)" style="width:18px;height:18px;"> 店長も定休日を登録できるようにする</label>
+    <div style="font-size:var(--fs-aux);color:var(--muted);margin-bottom:8px;">定休日は、シフト画面(📅 シフト)で日付をタップして登録します(毎週◯曜の一括登録もできます)。登録できるのは、今は店主だけです。店長にも任せるときは、下をオンにしてください。</div>
+    <label style="display:flex;align-items:center;gap:8px;font-size:var(--fs-body);margin-bottom:22px;"><input type="checkbox" id="mgrClosedEdit" onchange="saveMgrClosedEdit(this.checked)" style="width:24px;height:24px;"> 店長も定休日を登録できるようにする</label>
 
     <div class="section-title">シフト希望の締切</div>
-    <div style="font-size:11px;color:var(--ink-soft);margin-bottom:8px;">スタッフがシフト希望を出せる期限です。「何日分のシフトか」ごとに、「前月/当月の◯日まで」を決めます。毎月くり返し適用されます。締切を過ぎると、スタッフは希望の追加・変更ができなくなります(店主・店長がシフトを入力するのは締切後もできます)。登録がなければ締切なしです。<br>例:1〜15日分 → 前月20日まで / 16〜31日分 → 当月5日まで(月の長さを超える日付は、その月の末日になります)</div>
+    <div style="font-size:var(--fs-aux);color:var(--muted);margin-bottom:8px;">スタッフがシフト希望を出せる期限です。「何日分のシフトか」ごとに、「前月/当月の◯日まで」を決めます。毎月くり返し適用されます。締切を過ぎると、スタッフは希望の追加・変更ができなくなります(店主・店長がシフトを入力するのは締切後もできます)。登録がなければ締切なしです。<br>例:1〜15日分 → 前月20日まで / 16〜31日分 → 当月5日まで(月の長さを超える日付は、その月の末日になります)</div>
     <div id="shiftRuleArea"></div>
     <div class="master-add" style="flex-wrap:wrap;">
-      <input type="number" id="srFrom" min="1" max="31" placeholder="1" style="max-width:64px;"><span style="font-size:13px;">〜</span>
-      <input type="number" id="srTo" min="1" max="31" placeholder="15" style="max-width:64px;"><span style="font-size:13px;">日分 →</span>
+      <input type="number" id="srFrom" min="1" max="31" placeholder="1" style="max-width:64px;"><span style="font-size:var(--fs-body);">〜</span>
+      <input type="number" id="srTo" min="1" max="31" placeholder="15" style="max-width:64px;"><span style="font-size:var(--fs-body);">日分 →</span>
       <select id="srOffset"><option value="-1">前月</option><option value="0">当月</option></select>
-      <input type="number" id="srDay" min="1" max="31" placeholder="20" style="max-width:64px;"><span style="font-size:13px;">日まで</span>
+      <input type="number" id="srDay" min="1" max="31" placeholder="20" style="max-width:64px;"><span style="font-size:var(--fs-body);">日まで</span>
       <button class="btn btn-primary btn-sm" onclick="addShiftRule()">追加</button>
     </div>
     <div style="height:22px;"></div>
-    <div class="section-title" style="font-size:13px;">期間ごとの締切(任意)</div>
-    <div style="font-size:11px;color:var(--ink-soft);margin-bottom:8px;">「半月ごとに集める」など、特定の期間だけ別の締切にしたいときに追加します。その期間に含まれる日は、上の毎月のルールより、ここの締切が優先されます(毎月のルールを変えずに、その月だけ変えたいときに使います)。例:11/1〜11/15分は10/25まで、11/16〜11/30分は11/8まで。</div>
+    <div class="section-title" style="font-size:var(--fs-body);">期間ごとの締切(任意)</div>
+    <div style="font-size:var(--fs-aux);color:var(--muted);margin-bottom:8px;">「半月ごとに集める」など、特定の期間だけ別の締切にしたいときに追加します。その期間に含まれる日は、上の毎月のルールより、ここの締切が優先されます(毎月のルールを変えずに、その月だけ変えたいときに使います)。例:11/1〜11/15分は10/25まで、11/16〜11/30分は11/8まで。</div>
     <div id="shiftPeriodArea"></div>
     <div class="master-add" style="flex-wrap:wrap;">
-      <input type="date" id="spStart" title="対象期間の開始"><span style="font-size:13px;">〜</span>
-      <input type="date" id="spEnd" title="対象期間の終了"><span style="font-size:13px;">分 → 締切</span>
+      <input type="date" id="spStart" title="対象期間の開始"><span style="font-size:var(--fs-body);">〜</span>
+      <input type="date" id="spEnd" title="対象期間の終了"><span style="font-size:var(--fs-body);">分 → 締切</span>
       <input type="date" id="spDeadline" title="締切日">
       <button class="btn btn-primary btn-sm" onclick="addShiftPeriod()">追加</button>
     </div>
     <div style="height:22px;"></div>
 
     <div class="section-title">税率設定(仕入の税抜換算に使用)</div>
-    <div style="font-size:11px;color:var(--ink-soft);margin-bottom:8px;">「適用開始日」以降の月にその税率が使われます。税率が変わったら新しい行を追加してください(古い行は消さなくて大丈夫です)</div>
+    <div style="font-size:var(--fs-aux);color:var(--muted);margin-bottom:8px;">「適用開始日」以降の月にその税率が使われます。税率が変わったら新しい行を追加してください(古い行は消さなくて大丈夫です)</div>
     <div id="taxRateArea"><div class="loading">読み込み中...</div></div>
     <div class="master-add">
       <input type="number" id="newTaxRate" placeholder="税率(例:10)" style="max-width:120px;">
@@ -460,12 +482,12 @@ async function loadSummary(){
       <div class="grid-cards">
         <div class="sum-block">
           <div class="sum-title">売上</div>
-          <div class="sum-row"><span>今月の売上(税込)</span><span>${yen(salesTotal)}</span></div>
+          <div class="sum-row key"><span>今月の売上(税込)</span><span>${yen(salesTotal)}</span></div>
           <div class="sum-row"><span>今月の売上(税抜)</span><span>${yen(salesTotalExcl)}</span></div>
           <div class="sum-row"><span>前年同月(税込)</span><span>${yen(salesLYTotal)}</span></div>
           <div class="sum-row"><span>前年同月(税抜)</span><span>${yen(salesLYTotalExcl)}</span></div>
           <div class="sum-row"><span>昨対比(税込)</span><span>${yoy===null?'—':yoy.toFixed(1)+'%'}</span></div>
-          <div style="font-size:10px;color:var(--ink-soft);margin-top:6px;">POSの営業日ロジック(朝7時が日/月の境目)に合わせて集計しています</div>
+          <div style="font-size:var(--fs-aux);color:var(--muted);margin-top:6px;">POSの営業日ロジック(朝7時が日/月の境目)に合わせて集計しています</div>
         </div>
         <div class="sum-block">
           <div class="sum-title">コスト内訳(カッコ内は税込売上に対する比率)</div>
@@ -481,7 +503,7 @@ async function loadSummary(){
           <div class="sum-total ${gross>=0?'up':'down'}"><span>粗利(税込ベース)</span><span>${yen(gross)}${pct(gross)}</span></div>
         </div>
       </div>
-      <div style="font-size:10.5px;color:var(--ink-soft);text-align:center;margin-top:14px;">
+      <div style="font-size:var(--fs-aux);color:var(--muted);text-align:center;margin-top:14px;">
         売上=POS確定注文合計 / 経費帳の✓除外分はコストに含まれません
       </div>`;
   }catch(e){
@@ -619,7 +641,7 @@ function renderPayrollPreview(){
   const area = document.getElementById('payrollPreviewArea');
   if(currentPayrollRows.length===0){ area.innerHTML=''; return; }
   const staffOptions = staffList.filter(s=>s.active).map(s=>s.name);
-  let html = '<div style="font-size:11px;color:var(--ink-soft);margin:10px 0 4px;">内容を確認して登録してください</div>';
+  let html = '<div style="font-size:var(--fs-aux);color:var(--muted);margin:10px 0 4px;">内容を確認して登録してください</div>';
   currentPayrollRows.forEach((r,i)=>{
     const opts = staffOptions.includes(r.employee) ? staffOptions : [r.employee, ...staffOptions];
     html += `
@@ -635,7 +657,7 @@ function renderPayrollPreview(){
         <div class="field"><label>支給額</label><input type="number" value="${r.amount}" onchange="currentPayrollRows[${i}].amount=Number(this.value)||0"></div>
       </div>`;
   });
-  html += `<button class="btn btn-stamp" onclick="confirmPayrollRows()">すべて登録する(${currentPayrollRows.length}件)</button>`;
+  html += `<button class="btn btn-accent" onclick="confirmPayrollRows()">すべて登録する(${currentPayrollRows.length}件)</button>`;
   area.innerHTML = html;
 }
 async function confirmPayrollRows(){
@@ -723,10 +745,10 @@ async function loadShiftPeriods(){
   const { data, error } = await sb.from('shift_deadline_periods').select('*').order('period_start', {ascending:true});
   if(error){ area.innerHTML = `<div class="err">読み込みに失敗しました: ${escapeHtml(error.message)}</div>`; return; }
   const fmt = d => { const [,m,dd] = d.split('-').map(Number); return `${m}/${dd}`; };
-  area.innerHTML = (data||[]).length ? data.map(p=>`<div style="display:flex;align-items:center;gap:10px;padding:6px 0;font-size:13px;">
+  area.innerHTML = (data||[]).length ? data.map(p=>`<div style="display:flex;align-items:center;gap:10px;padding:6px 0;font-size:var(--fs-body);">
       <div style="flex:1;">${fmt(p.period_start)}〜${fmt(p.period_end)}分 → 締切 <b>${fmt(p.deadline)}</b></div>
       <button class="btn btn-ghost btn-sm" onclick="deleteShiftPeriod(${p.id})">削除</button></div>`).join('')
-    : '<div style="font-size:12px;color:var(--ink-soft);padding:4px 0;">登録なし(上の設定だけが使われます)</div>';
+    : '<div style="font-size:var(--fs-aux);color:var(--muted);padding:4px 0;">登録なし(上の設定だけが使われます)</div>';
 }
 async function addShiftPeriod(){
   const a = document.getElementById('spStart').value, b = document.getElementById('spEnd').value, c = document.getElementById('spDeadline').value;
@@ -757,10 +779,10 @@ async function loadShiftRules(){
   const area = document.getElementById('shiftRuleArea'); if(!area) return;
   const { data, error } = await sb.from('shift_deadline_rules').select('*').order('day_from', {ascending:true});
   if(error){ area.innerHTML = `<div class="err">読み込みに失敗しました: ${escapeHtml(error.message)}</div>`; return; }
-  area.innerHTML = (data||[]).length ? data.map(r=>`<div style="display:flex;align-items:center;gap:10px;padding:6px 0;font-size:13px;">
+  area.innerHTML = (data||[]).length ? data.map(r=>`<div style="display:flex;align-items:center;gap:10px;padding:6px 0;font-size:var(--fs-body);">
       <div style="flex:1;">${r.day_from}〜${r.day_to}日分 → ${r.month_offset===-1?'前月':'当月'} <b>${r.deadline_day}日</b>まで</div>
       <button class="btn btn-ghost btn-sm" onclick="deleteShiftRule(${r.id})">削除</button></div>`).join('')
-    : '<div style="font-size:12px;color:var(--ink-soft);padding:4px 0;">登録なし(締切なし)</div>';
+    : '<div style="font-size:var(--fs-aux);color:var(--muted);padding:4px 0;">登録なし(締切なし)</div>';
 }
 async function addShiftRule(){
   const f = Number(document.getElementById('srFrom').value), t = Number(document.getElementById('srTo').value);
@@ -816,17 +838,17 @@ function renderStaff(){
     <div class="master-item ${s.active?'':'inactive'}" style="flex-direction:column;align-items:stretch;gap:6px;">
       <div style="display:flex;align-items:center;gap:8px;">
         <input type="text" value="${escapeHtml(s.name)}" id="staff-name-${s.id}"
-          style="flex:1;padding:6px;border:1px solid var(--line);border-radius:2px;font-size:13px;background:var(--white);font-family:'Noto Sans JP',sans-serif;"
+          style="flex:1;min-height:var(--tap);padding:6px 10px;border:1px solid var(--line);border-radius:10px;font-size:var(--fs-body);background:var(--bg);"
           onchange="updateStaffName('${s.id}', this.value)">
         <button class="btn btn-ghost btn-sm" onclick="deleteStaff('${s.id}')">削除</button>
       </div>
-      ${s.email?`<span style="font-size:10.5px;color:var(--ink-soft);">${escapeHtml(s.email)}</span>`:''}
+      ${s.email?`<span style="font-size:var(--fs-aux);color:var(--muted);">${escapeHtml(s.email)}</span>`:''}
       <div style="display:flex;align-items:center;gap:8px;">
-        <select style="flex:1;padding:6px;border:1px solid var(--line);border-radius:2px;font-size:12.5px;background:var(--white);font-family:'Noto Sans JP',sans-serif;" onchange="updateStaffRole('${s.id}', this.value)">
+        <select style="flex:1;min-height:var(--tap);padding:6px 10px;border:1px solid var(--line);border-radius:10px;font-size:var(--fs-body);background:var(--bg);" onchange="updateStaffRole('${s.id}', this.value)">
           ${roleOptions(s.role)}
         </select>
         ${s.auth_user_id?`<button class="btn btn-ghost btn-sm" onclick="resetStaffPassword('${s.id}')">パスワード再発行</button>`:''}
-        <span style="font-size:10.5px;color:var(--ink-soft);">${s.auth_user_id?'✓ ログイン連携済み':(s.email?'未ログイン(本人がホーム画面でアカウント作成待ち)':'メール未登録')}</span>
+        <span style="font-size:var(--fs-aux);color:var(--muted);">${s.auth_user_id?'✓ ログイン連携済み':(s.email?'未ログイン(本人がホーム画面でアカウント作成待ち)':'メール未登録')}</span>
       </div>
     </div>`).join('');
 }
@@ -930,12 +952,12 @@ function showCredModal(name, email, pw, isReset){
   let m = document.getElementById('credModal'); if(m) m.remove();
   m = document.createElement('div'); m.id='credModal';
   m.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px;';
-  m.innerHTML = `<div style="background:var(--white,#fff);max-width:420px;width:100%;border-radius:6px;padding:16px;">
+  m.innerHTML = `<div style="background:var(--bg);max-width:420px;width:100%;border-radius:var(--radius);padding:16px;">
     <div style="font-weight:700;margin-bottom:8px;">${isReset?'パスワードを再発行しました':'アカウントを作成しました'}</div>
-    <div style="font-size:11.5px;color:var(--ink-soft);margin-bottom:8px;">下の文面をコピーして、LINEで本人に送ってください</div>
-    <textarea id="credText" readonly style="width:100%;height:210px;font-size:12.5px;padding:8px;border:1px solid var(--line);border-radius:2px;box-sizing:border-box;"></textarea>
+    <div style="font-size:var(--fs-aux);color:var(--muted);margin-bottom:8px;">下の文面をコピーして、LINEで本人に送ってください</div>
+    <textarea id="credText" readonly style="width:100%;height:210px;font-size:var(--fs-body);padding:10px;border:1px solid var(--line);border-radius:10px;box-sizing:border-box;"></textarea>
     <div style="display:flex;gap:8px;margin-top:10px;">
-      <button class="btn btn-stamp" style="flex:1;" id="credCopyBtn">LINE用の文面をコピー</button>
+      <button class="btn btn-accent" style="flex:1;" id="credCopyBtn">LINE用の文面をコピー</button>
       <button class="btn btn-ghost" onclick="document.getElementById('credModal').remove()">閉じる</button>
     </div></div>`;
   document.body.appendChild(m);
@@ -994,7 +1016,7 @@ async function createStaffAccount(){
     document.getElementById('newAcctName').value = '';
     document.getElementById('newAcctEmail').value = '';
     document.getElementById('newAcctPassword').value = '';
-    msgEl.innerHTML = `<div style="color:var(--sage);font-size:12px;margin-top:8px;">作成しました。メールアドレスと仮パスワードを本人に伝えてください(home.htmlからログインできます)</div>`;
+    msgEl.innerHTML = `<div style="color:var(--ok);font-size:var(--fs-aux);margin-top:8px;">作成しました。メールアドレスと仮パスワードを本人に伝えてください(home.htmlからログインできます)</div>`;
     await loadMasters();
   }catch(e){
     msgEl.innerHTML = `<div class="err">作成に失敗しました: ${escapeHtml(e.message||String(e))}</div>`;
