@@ -2,56 +2,44 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>開店・閉店チェックリスト</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
+/* ===== UIトークン v1.1(Issue #2・2026-12-10) home.html等と同一。参考: Airレジ(ライト基調・青アクセント) ===== */
+:root{
+  --bg:#FFFFFF; --card:#F5F9FC; --line:#D9E6EF;
+  --text:#1C2B33; --muted:#5C7180; --sub:#33424D;
+  --accent:#0099E5; --accent-solid:#0073AD; --accent-ink:#0072B0; --accent-bg:#E5F4FC; --on-accent:#FFFFFF;
+  --ok:#1E7D46; --ok-bg:#E6F4EA; --ok-ink:#17653A;
+  --warn:#B97E0E; --warn-bg:#FDF3DC; --warn-ink:#8A5A00;
+  --danger:#C62828; --danger-bg:#FBE9E9; --danger-ink:#C62828;
+  --fs-body:16px; --fs-aux:14px; --fs-num:28px; --fs-title:20px; --lh:1.5;
+  --tap:44px; --tap-main:48px; --pad:16px; --radius:12px;
+  --font:'Noto Sans JP','Hiragino Sans','Hiragino Kaku Gothic ProN','Yu Gothic UI','Yu Gothic',Meiryo,sans-serif;
+}
   :root {
-    --bg: #f4f5f7;
-    --card-bg: #ffffff;
-    --text: #1a1a1a;
-    --text-sub: #6b7280;
-    --border: #e5e7eb;
-    --open-color: #2563eb;
-    --open-bg: #eaf1fe;
-    --close-color: #dc2626;
-    --close-bg: #fdecec;
-    --check-bg: #16a34a;
-    --check-text: #ffffff;
-    --pill-bg: #eef0f3;
+    --bg: #FFFFFF;
+    --card-bg: #F5F9FC;
+    --text: #1C2B33;
+    --text-sub: #5C7180;
+    --border: #D9E6EF;
+    --open-color: #0073AD;
+    --open-bg: #E5F4FC;
+    --close-color: #C62828;
+    --close-bg: #FBE9E9;
+    --check-bg: #1E7D46;
+    --check-text: #FFFFFF;
+    --pill-bg: #E3F2FB;
     --shadow: 0 1px 2px rgba(0,0,0,0.05);
     --font: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic", "Noto Sans JP", sans-serif;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root:not([data-theme="light"]) {
-      --bg: #121316;
-      --card-bg: #1c1e22;
-      --text: #f2f2f2;
-      --text-sub: #9aa0a6;
-      --border: #2c2f34;
-      --open-bg: #17243f;
-      --close-bg: #3a1c1c;
-      --pill-bg: #26282c;
-      --shadow: 0 1px 2px rgba(0,0,0,0.4);
-    }
-  }
-  :root[data-theme="dark"] {
-    --bg: #121316;
-    --card-bg: #1c1e22;
-    --text: #f2f2f2;
-    --text-sub: #9aa0a6;
-    --border: #2c2f34;
-    --open-bg: #17243f;
-    --close-bg: #3a1c1c;
-    --pill-bg: #26282c;
-    --shadow: 0 1px 2px rgba(0,0,0,0.4);
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   body {
     margin: 0;
     background: var(--bg);
     color: var(--text);
-    font-family: var(--font);
+    font-family: var(--font); font-size: var(--fs-body); line-height: var(--lh);
     padding-bottom: 40px;
   }
   .wrap { max-width: 560px; margin: 0 auto; padding: 12px 12px 24px; }
@@ -61,8 +49,8 @@
     background: var(--bg);
     padding: 10px 0 6px;
   }
-  h1 { font-size: 17px; margin: 0 0 8px; text-align: center; }
-  .home-btn { position: absolute; top: 6px; right: 0; font-size: 20px; text-decoration: none; padding: 6px 8px; }
+  h1 { font-size: var(--fs-title); margin: 0 0 8px; text-align: center; }
+  .home-btn { position: absolute; top: 0; right: 0; font-size: 20px; text-decoration: none; width: var(--tap); height: var(--tap); line-height: var(--tap); text-align: center; }
 
   .date-nav {
     display: flex; align-items: center; justify-content: center; gap: 10px;
@@ -71,19 +59,19 @@
   }
   .date-nav button.arrow {
     border: none; background: var(--pill-bg); color: var(--text);
-    width: 34px; height: 34px; border-radius: 50%; font-size: 16px;
+    width: var(--tap); height: var(--tap); min-height: var(--tap); border-radius: 50%; font-size: 16px;
     display: flex; align-items: center; justify-content: center;
   }
   .date-nav .datebox { display: flex; flex-direction: column; align-items: center; min-width: 140px; }
-  .date-nav .datebox .weekday { font-size: 12px; color: var(--text-sub); }
+  .date-nav .datebox .weekday { font-size: 14px; color: var(--text-sub); }
   .date-nav .datebox .day { font-size: 16px; font-weight: 700; }
   .date-nav input[type="date"] {
-    border: none; background: transparent; color: var(--text); font-size: 13px;
+    border: none; background: transparent; color: var(--text); font-size: var(--fs-aux); min-height: var(--tap);
     text-align: center; width: 100%;
   }
   .today-btn {
-    display: block; margin: 8px auto 0; font-size: 12px; color: var(--open-color);
-    background: none; border: none; padding: 4px 8px;
+    display: block; margin: 4px auto 0; font-size: var(--fs-aux); font-weight: 700; color: var(--accent-ink);
+    background: none; border: none; padding: 8px; min-height: var(--tap);
   }
 
   .section { margin-top: 18px; }
@@ -92,42 +80,42 @@
     padding: 4px 4px 8px;
   }
   .section-head .label {
-    display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 15px;
+    display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 16px;
   }
   .badge { width: 8px; height: 8px; border-radius: 50%; }
   .badge.open { background: var(--open-color); }
   .badge.close { background: var(--close-color); }
   .progress-pill {
-    font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 999px;
+    font-size: 14px; font-weight: 700; padding: 3px 10px; border-radius: 999px;
     background: var(--pill-bg); color: var(--text-sub);
   }
   .progress-pill.done { background: var(--check-bg); color: var(--check-text); }
 
   .list { display: flex; flex-direction: column; gap: 8px; }
   .item {
-    display: flex; align-items: center; gap: 12px;
+    display: flex; align-items: center; gap: 12px; min-height: 56px;
     background: var(--card-bg); border: 1px solid var(--border);
     border-radius: 12px; padding: 12px 14px; box-shadow: var(--shadow);
   }
   .item.checked { opacity: 0.6; }
   .checkbox {
-    flex: 0 0 26px; width: 26px; height: 26px; border-radius: 8px;
+    flex: 0 0 28px; width: 28px; height: 28px; border-radius: 8px;
     border: 2px solid var(--border); display: flex; align-items: center; justify-content: center;
-    font-size: 15px; color: transparent; transition: all .12s ease;
+    font-size: 16px; color: transparent; transition: all .12s ease;
   }
   .item.open .checkbox.on { background: var(--open-color); border-color: var(--open-color); color: #fff; }
   .item.close .checkbox.on { background: var(--close-color); border-color: var(--close-color); color: #fff; }
-  .item-text { flex: 1; font-size: 14.5px; line-height: 1.4; }
+  .item-text { flex: 1; font-size: 16px; line-height: 1.4; }
   .item.checked .item-text { text-decoration: line-through; color: var(--text-sub); }
 
   .section.open .section-head .label { color: var(--open-color); }
   .section.close .section-head .label { color: var(--close-color); }
 
   .status-line {
-    text-align: center; font-size: 12px; color: var(--text-sub); margin-top: 18px;
+    text-align: center; font-size: 14px; color: var(--text-sub); margin-top: 18px;
   }
   .offline-note {
-    text-align: center; font-size: 12px; color: #b45309; margin-top: 8px;
+    text-align: center; font-size: 14px; color: #8A5A00; margin-top: 8px;
     display: none;
   }
 
@@ -137,7 +125,7 @@
   }
   .tabs button {
     flex: 1; border: none; background: transparent; color: var(--text-sub);
-    font-size: 13px; font-weight: 700; padding: 8px 0; border-radius: 9px;
+    font-size: var(--fs-aux); font-weight: 700; padding: 8px 0; border-radius: 9px; min-height: var(--tap);
   }
   .tabs button.active { background: var(--card-bg); color: var(--text); box-shadow: var(--shadow); }
 
@@ -147,12 +135,12 @@
   }
   .month-nav button.arrow {
     border: none; background: var(--pill-bg); color: var(--text);
-    width: 34px; height: 34px; border-radius: 50%; font-size: 16px;
+    width: var(--tap); height: var(--tap); min-height: var(--tap); border-radius: 50%; font-size: 16px;
   }
   .month-nav .month-label { font-size: 16px; font-weight: 700; min-width: 110px; text-align: center; }
 
   .month-summary {
-    display: flex; justify-content: center; gap: 18px; font-size: 12px; color: var(--text-sub);
+    display: flex; justify-content: center; gap: 18px; font-size: 14px; color: var(--text-sub);
     margin-bottom: 10px;
   }
   .month-summary .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 4px; }
@@ -163,13 +151,13 @@
     border-radius: 12px; padding: 10px 12px; margin-bottom: 6px; box-shadow: var(--shadow);
   }
   .day-row .day-num { width: 44px; text-align: center; }
-  .day-row .day-num .n { font-size: 15px; font-weight: 700; }
-  .day-row .day-num .w { font-size: 10px; color: var(--text-sub); }
-  .day-row.weekend-sat .day-num .w { color: #2563eb; }
-  .day-row.weekend-sun .day-num .w { color: #dc2626; }
+  .day-row .day-num .n { font-size: 16px; font-weight: 700; }
+  .day-row .day-num .w { font-size: 14px; color: var(--text-sub); }
+  .day-row.weekend-sat .day-num .w { color: #0073AD; }
+  .day-row.weekend-sun .day-num .w { color: #C62828; }
   .day-row .bars { flex: 1; display: flex; gap: 6px; }
   .mini-pill {
-    flex: 1; text-align: center; font-size: 11px; font-weight: 700; padding: 6px 4px;
+    flex: 1; text-align: center; font-size: 14px; font-weight: 700; padding: 6px 4px;
     border-radius: 8px; background: var(--pill-bg); color: var(--text-sub);
   }
   .mini-pill.open-done { background: var(--open-bg); color: var(--open-color); }
@@ -179,30 +167,30 @@
 
   .hidden { display: none !important; }
 
-  /* ---- 店主専用: 月次確認 ---- */
+  /* ---- オーナー専用: 月次確認 ---- */
   .owner-note {
-    font-size: 11.5px; color: var(--text-sub); line-height: 1.6;
+    font-size: 14px; color: var(--text-sub); line-height: 1.6;
     text-align: center; margin: 4px 4px 10px;
   }
   .record-date {
     display: flex; align-items: center; justify-content: center; gap: 8px;
-    font-size: 13px; margin-bottom: 8px;
+    font-size: 14px; margin-bottom: 8px;
   }
   .record-date input {
-    font-size: 14px; padding: 5px 8px; border-radius: 8px;
+    font-size: var(--fs-body); padding: 8px; min-height: var(--tap); border-radius: 8px;
     border: 1px solid var(--border); background: var(--card-bg); color: var(--text);
   }
   .audit-summary {
-    text-align: center; font-size: 14px; font-weight: 700; margin: 6px 0;
+    text-align: center; font-size: 16px; font-weight: 700; margin: 6px 0;
   }
   .owner-filter {
     display: flex; align-items: center; justify-content: center; gap: 8px;
-    font-size: 13px; margin-bottom: 6px;
+    font-size: 14px; margin-bottom: 6px;
   }
   .owner-filter input { width: 18px; height: 18px; }
   .owner-sec-title {
     display: flex; align-items: center; gap: 8px;
-    font-size: 14px; font-weight: 700; margin: 16px 4px 8px;
+    font-size: 16px; font-weight: 700; margin: 16px 4px 8px;
   }
   .owner-sec-title.open { color: var(--open-color); }
   .owner-sec-title.close { color: var(--close-color); }
@@ -211,52 +199,48 @@
     background: var(--card-bg); border: 1px solid var(--border);
     border-radius: 12px; padding: 8px 10px 8px 14px; margin-bottom: 6px; box-shadow: var(--shadow);
   }
-  .audit-item.has-ng { border-color: #f5b5b5; }
+  .audit-item.has-ng { border-color: #E8A0A0; }
   .audit-row { display: flex; align-items: center; gap: 8px; }
-  .audit-name { flex: 1; font-size: 14px; line-height: 1.4; cursor: pointer; }
+  .audit-name { flex: 1; font-size: 16px; line-height: 1.4; cursor: pointer; }
   .audit-stats { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
   .audit-count, .audit-unchk {
-    font-size: 12px; font-weight: 700; padding: 3px 9px; border-radius: 999px;
+    font-size: 14px; font-weight: 700; padding: 3px 9px; border-radius: 999px;
     background: var(--pill-bg); color: var(--text-sub); white-space: nowrap;
   }
-  .audit-count.ng { background: #dc2626; color: #fff; }
-  .audit-unchk.has { background: #f59e0b; color: #fff; }
-  .audit-dates-label { width: 100%; font-size: 11px; color: var(--text-sub); margin-top: 2px; }
+  .audit-count.ng { background: #C62828; color: #fff; }
+  .audit-unchk.has { background: #B97E0E; color: #fff; }
+  .audit-dates-label { width: 100%; font-size: 14px; color: var(--text-sub); margin-top: 2px; }
   .unchk-day {
-    font-size: 12px; padding: 5px 10px; border-radius: 8px;
+    font-size: var(--fs-aux); padding: 8px 12px; min-height: var(--tap); border-radius: 8px;
     background: var(--pill-bg); color: var(--text-sub); font-weight: 700;
   }
   .audit-add {
-    border: 1px solid #dc2626; background: transparent; color: #dc2626;
-    font-size: 12.5px; font-weight: 700; padding: 8px 10px; border-radius: 9px;
+    border: 1px solid #C62828; background: transparent; color: #C62828;
+    font-size: 14px; font-weight: 700; padding: 8px 10px; border-radius: 9px;
     white-space: nowrap; touch-action: manipulation;
   }
-  .audit-add:active { background: #dc2626; color: #fff; }
+  .audit-add:active { background: #C62828; color: #fff; }
   .audit-dates { display: none; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
   .audit-item.expanded .audit-dates { display: flex; }
   .miss-chip {
-    font-size: 12px; padding: 5px 10px; border-radius: 8px;
+    font-size: var(--fs-aux); padding: 8px 12px; border-radius: 8px; min-height: var(--tap);
     background: var(--close-bg); color: var(--close-color); border: none; font-weight: 700;
     touch-action: manipulation;
   }
   .owner-login-link {
-    display: block; text-align: center; font-size: 11px; color: var(--text-sub);
+    display: block; text-align: center; font-size: 14px; color: var(--text-sub);
     margin-top: 22px; text-decoration: none;
   }
 
   .lock-banner {
     display: flex; align-items: center; gap: 8px;
-    background: #fff7e6; color: #92650a; border: 1px solid #f5deb3;
-    border-radius: 12px; padding: 10px 14px; font-size: 12.5px; font-weight: 600;
+    background: #FDF3DC; color: #8A5A00; border: 1px solid #F0D9A0;
+    border-radius: 12px; padding: 10px 14px; font-size: 14px; font-weight: 600;
     margin: 12px 0;
   }
-  @media (prefers-color-scheme: dark) {
-    :root:not([data-theme="light"]) .lock-banner { background: #2e2410; color: #f0c674; border-color: #4a3a17; }
-  }
-  :root[data-theme="dark"] .lock-banner { background: #2e2410; color: #f0c674; border-color: #4a3a17; }
 
   .section-meta {
-    text-align: right; font-size: 11px; color: var(--text-sub); margin: -4px 4px 6px;
+    text-align: right; font-size: 14px; color: var(--text-sub); margin: -4px 4px 6px;
   }
   .item.locked { opacity: 0.55; }
   .item.locked .checkbox { cursor: not-allowed; }
@@ -292,7 +276,7 @@
   </header>
 
   <div id="dailyView">
-  <div class="lock-banner hidden" id="closedBanner" style="background:rgba(245,166,35,.15);color:#b45309;border-color:#f5a623;">🏖 この日は定休日です(チェックは任意です。営業した場合は通常どおり入力できます)</div>
+  <div class="lock-banner hidden" id="closedBanner" style="background:rgba(245,166,35,.15);color:#8A5A00;border-color:#f5a623;">🏖 この日は定休日です(チェックは任意です。営業した場合は通常どおり入力できます)</div>
   <div class="lock-banner hidden" id="lockBanner">🔒 この日の記録は確定済みです(7:00を過ぎると自動的にロックされます)</div>
   <div class="lock-banner hidden" id="openTimeBanner">🔒 開店チェックは18:00で締め切りました(閉店チェックは引き続き入力できます)</div>
 
@@ -332,7 +316,7 @@
     <div class="status-line" id="monthStatusLine"></div>
   </div>
 
-  <!-- 店主専用: 月次確認(チェックが入っていても実際はやっていなかった項目を、月ごとに回数で把握する) -->
+  <!-- オーナー専用: 月次確認(チェックが入っていても実際はやっていなかった項目を、月ごとに回数で把握する) -->
   <div id="ownerView" class="hidden">
     <div class="month-nav">
       <button class="arrow" id="prevAuditMonth">‹</button>
@@ -351,7 +335,7 @@
   </div>
 
   
-<a class="owner-login-link" href="./home.html">店主の方はこちらからログイン(ホーム画面へ)</a>
+<a class="owner-login-link" href="./home.html">オーナーの方はこちらからログイン(ホーム画面へ)</a>
 </div>
 
 <script>
@@ -717,7 +701,7 @@ function daysInMonth(y, m) {
 function pad2(n) { return String(n).padStart(2, "0"); }
 
 function switchTab(tab) {
-  if (tab === "owner" && !isOwner) tab = "daily"; // 店主以外は月次確認ビューに入れない
+  if (tab === "owner" && !isOwner) tab = "daily"; // オーナー以外は月次確認ビューに入れない
   const views = { daily: "dailyView", month: "monthView", owner: "ownerView" };
   const tabs = { daily: "tabDaily", month: "tabMonth", owner: "tabOwner" };
   Object.keys(views).forEach(k => {
@@ -728,12 +712,12 @@ function switchTab(tab) {
   if (tab === "owner") openOwnerView();
 }
 
-// ---- 店主専用: 月次確認 ----
-// 「チェックは入っているのに実際はやっていない」項目を把握するため、店主が現場で確認できたら
+// ---- オーナー専用: 月次確認 ----
+// 「チェックは入っているのに実際はやっていない」項目を把握するため、オーナーが現場で確認できたら
 // 「できてない」を押して checklist_audits に result='ng' で記録し、項目ごとに月次で回数を数える。
 // (1日・1項目につき最大1回。同じ日に押し直しても二重にはならない)
-// home.html と同じSupabaseログイン(同一オリジンで共有されるセッション)で店主かどうかを判定する。
-// checklist_audits はRLSで店主(is_owner())だけが読み書きできる。判定に失敗した場合はタブを出さない。
+// home.html と同じSupabaseログイン(同一オリジンで共有されるセッション)でオーナーかどうかを判定する。
+// checklist_audits はRLSでオーナー(is_owner())だけが読み書きできる。判定に失敗した場合はタブを出さない。
 let isOwner = false;
 let ownerClient = null;
 let auditMonth = { y: currentMonth.y, m: currentMonth.m };
@@ -1129,7 +1113,7 @@ document.getElementById("nextMonth").addEventListener("click", () => shiftMonth(
 
 function init() {
   goToDate(currentDate);
-  detectOwner(); // 店主ログイン中なら「月次確認」タブを出す(失敗しても日次チェックには影響しない)
+  detectOwner(); // オーナーログイン中なら「月次確認」タブを出す(失敗しても日次チェックには影響しない)
 
   // 7:00の境界をまたいだら自動でロック表示に切り替える(1分毎に確認・書き込みは行わない)
   setInterval(() => {
