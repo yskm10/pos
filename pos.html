@@ -318,7 +318,7 @@ let PUNCH_QR_ALLOWED = false; // 「打刻QR」ボタンを出してよいアカ
 const PUNCH_PAGE_URL = "https://yskm10.github.io/pos/punch.html"; // スタッフのスマホで開く打刻ページ(QRに載せる)
 
 function sfetch(table, opts={}){
-  const {select='*', filters=[], order=null, limit=null, method='GET', body=null, upsert=false} = opts;
+  const {select='*', filters=[], order=null, limit=null, offset=null, method='GET', body=null, upsert=false} = opts;
   let path = `${SURL}/rest/v1/${table}`;
   const params = [];
   if(method==='GET'){
@@ -326,6 +326,7 @@ function sfetch(table, opts={}){
     filters.forEach(([col,op,val])=> params.push(`${col}=${op}.${encodeURIComponent(val)}`));
     if(order) params.push('order='+order);
     if(limit) params.push('limit='+limit);
+    if(offset) params.push('offset='+offset);
   } else {
     filters.forEach(([col,op,val])=> params.push(`${col}=${op}.${encodeURIComponent(val)}`));
   }
@@ -357,6 +358,25 @@ const sdb = {
   update: (t, filters, body)=> sfetch(t, {method:'PATCH', filters, body}),
   delete: (t, filters)      => sfetch(t, {method:'DELETE', filters}),
 };
+
+// 売上データの取得。件数上限で切ると集計範囲の最古日が部分集計になり平均が歪むため、
+// 期間指定（今月を含む直近6か月、起点は5か月前の1日 朝7時＝営業日境界）で全件取得する。
+// Supabaseの1000行上限に備えてページングし、idで重複を取り除く。
+async function loadSales(){
+  const now = new Date();
+  const start = new Date(now.getFullYear(), now.getMonth()-5, 1);
+  const since = `${start.getFullYear()}-${String(start.getMonth()+1).padStart(2,'0')}-01T07:00:00+09:00`;
+  const pageSize = 1000;
+  const seen = new Set();
+  const rows = [];
+  for(let page=0; page<20; page++){
+    const r = await sfetch('sales', {filters:[['created_at','gte',since]], order:'created_at.desc,id.desc', limit:pageSize, offset:page*pageSize});
+    if(!Array.isArray(r) || r.length===0) break;
+    for(const row of r){ if(!seen.has(row.id)){ seen.add(row.id); rows.push(row); } }
+    if(r.length < pageSize) break;
+  }
+  return rows;
+}
 
 // 特別日(誕生日・貸切など、平均から除く日)。テーブル未作成・取得失敗でもPOS本体には影響させない
 async function loadSpecialDays(){
@@ -535,7 +555,7 @@ async function loadAll(){
     sdb.get('tables',[],'id'),
     sdb.get('menu',[],'sort_order'),
     sdb.get('categories',[],'sort_order'),
-    sdb.get('sales',[],'created_at.desc',500),
+    loadSales().catch(()=>[]),
     sdb.get('cash_logs',[],'date.desc'),
     sdb.get('settings',[['key','eq','shop']]),
   ]);
@@ -1314,10 +1334,10 @@ async function doComplete(){
   document.getElementById('complete-btn').disabled=true;
   document.getElementById('complete-btn').textContent='処理中…';
   try{
-    await sdb.insert('sales',{table_id:t.id,table_name:t.name,method,subtotal:sub,tax,total,items_json:JSON.stringify(order),guests:Number(STATE.checkoutGuests)||null,opened_at:t.opened_at||null,...(custReady()?{customer_id:t.customer_id||null}:{})});
+    const ins = await sdb.insert('sales',{table_id:t.id,table_name:t.name,method,subtotal:sub,tax,total,items_json:JSON.stringify(order),guests:Number(STATE.checkoutGuests)||null,opened_at:t.opened_at||null,...(custReady()?{customer_id:t.customer_id||null}:{})});
     await syncTable(STATE.selId,cpatch({status:'空席',order_json:'[]',opened_at:null}));
-    const r = await sdb.get('sales',[],'created_at.desc',500);
-    if(Array.isArray(r)) STATE.sales=r;
+    if(Array.isArray(ins) && ins[0]) STATE.sales=[ins[0],...STATE.sales];
+    else { const r = await loadSales().catch(()=>null); if(Array.isArray(r)) STATE.sales=r; }
     if(method==='現金') openCashDrawer();
     showToast(t.name+' の会計が完了しました');
     STATE.view='tables'; STATE.selId=null;
@@ -1375,10 +1395,10 @@ function goToTable(id){STATE.selId=id;STATE.view='order';render();}
 function receiptsHTML(limited){
   const sales=STATE.sales||[];
   const dates=[...new Set(sales.map(x=>businessDateStr(x.created_at||undefined)))].sort().reverse();
-    const shown=dates.slice(0,limited?2:60);
+    const shown=dates.slice(0,limited?2:200);
   const sel=(STATE.rcptDate&&shown.includes(STATE.rcptDate))?STATE.rcptDate:(shown[0]||todayStr());
     const list=sales.filter(x=>businessDateStr(x.created_at||undefined)===sel).sort((x,y)=>String(y.created_at).localeCompare(String(x.created_at)));
-    const opts=dates.slice(0,limited?2:60).map(d=>`<option value="${d}" ${d===sel?'selected':''}>${d}</option>`).join('');
+    const opts=dates.slice(0,limited?2:200).map(d=>`<option value="${d}" ${d===sel?'selected':''}>${d}</option>`).join('');
     const rowsH=list.map(x=>{
       const its=JSON.parse(x.items_json||'[]');
       const tm=new Date(x.created_at).toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit'});
@@ -1393,7 +1413,7 @@ function receiptsHTML(limited){
   return `<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:8px;flex-wrap:wrap;">
       <div style="font-weight:700;">会計履歴（営業日）</div>
       <select onchange="STATE.rcptDate=this.value;render()" style="padding:6px 10px;border-radius:8px;background:#E3F2FB;color:#1C2B33;border:1px solid #D9E6EF;">${opts}</select></div>
-      <div style="color:#5C7180;font-size:14px;margin-bottom:6px;">直近500件が対象です。${limited?'（直近2営業日）':''}再印字の領収書には「再発行」と印字されます。</div>
+      <div style="color:#5C7180;font-size:14px;margin-bottom:6px;">直近6か月分が対象です。${limited?'（直近2営業日）':''}再印字の領収書には「再発行」と印字されます。</div>
       <div id="print-status"></div>
       ${list.length?rowsH:'<div style="color:#5C7180;font-size:14px;">データなし</div>'}</div>`;
 }
@@ -1471,6 +1491,7 @@ function viewSales(){
     let holStats={total:0,count:0}, holEveStats={total:0,count:0};
     let spExcluded=0;
     rows.forEach(([k,v])=>{
+      if(k===today) return; // 営業中の本日は集計途中のため平均に入れない
       if(k in STATE.specialDays){ spExcluded++; return; }
       const dow=new Date(k+'T00:00:00').getDay();
       dowStats[dow].total+=v.total; dowStats[dow].count++;
@@ -1491,7 +1512,7 @@ function viewSales(){
     }).join('');
 
     content=`<div class="card" style="margin-bottom:16px;"><div style="font-weight:700;margin-bottom:16px;">日次売上グラフ（直近14日）</div>${rows.length?bars:'<div style="color:#5C7180;font-size:14px;">データなし</div>'}</div>
-    <div class="card" style="margin-bottom:16px;"><div style="font-weight:700;margin-bottom:4px;">曜日別の平均売上</div><div style="color:#5C7180;font-size:14px;margin-bottom:14px;">祝日・祝前日は曜日に関わらず別集計(該当日は曜日の集計にも重複して含まれます)${spExcluded?`。特別日${spExcluded}日を除外`:''}</div>${rows.length?avgBars:'<div style="color:#5C7180;font-size:14px;">データなし</div>'}</div>
+    <div class="card" style="margin-bottom:16px;"><div style="font-weight:700;margin-bottom:4px;">曜日別の平均売上</div><div style="color:#5C7180;font-size:14px;margin-bottom:14px;">直近6か月分・本日を除く。祝日・祝前日は曜日に関わらず別集計(該当日は曜日の集計にも重複して含まれます)${spExcluded?`。特別日${spExcluded}日を除外`:''}</div>${rows.length?avgBars:'<div style="color:#5C7180;font-size:14px;">データなし</div>'}</div>
     <div class="card"><div style="font-weight:700;margin-bottom:14px;">日別明細</div>${rows.length?detail:'<div style="color:#5C7180;font-size:14px;">データなし</div>'}</div>`;
   }else if(tab==='monthly'){
     const rows=Object.entries(monthlyMap).sort((a,b)=>b[0].localeCompare(a[0]));
