@@ -2,59 +2,73 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8"/>
-<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
 <title>POSシステム</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
 
 <style>
+/* ===== UIトークン v1.1(Issue #2・2026-12-10) home.html等と同一。参考: Airレジ(ライト基調・青アクセント) ===== */
+:root{
+  --bg:#FFFFFF; --card:#F5F9FC; --line:#D9E6EF;
+  --text:#1C2B33; --muted:#5C7180; --sub:#33424D;
+  --accent:#0099E5; --accent-solid:#0073AD; --accent-ink:#0072B0; --accent-bg:#E5F4FC; --on-accent:#FFFFFF;
+  --ok:#1E7D46; --ok-bg:#E6F4EA; --ok-ink:#17653A;
+  --warn:#B97E0E; --warn-bg:#FDF3DC; --warn-ink:#8A5A00;
+  --danger:#C62828; --danger-bg:#FBE9E9; --danger-ink:#C62828;
+  --fs-body:16px; --fs-aux:14px; --fs-num:28px; --fs-title:20px; --lh:1.5;
+  --tap:44px; --tap-main:48px; --pad:16px; --radius:12px;
+  --font:'Noto Sans JP','Hiragino Sans','Hiragino Kaku Gothic ProN','Yu Gothic UI','Yu Gothic',Meiryo,sans-serif;
+}
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
-body{background:#0f1117;font-family:'Helvetica Neue',Arial,sans-serif;color:#e8eaf0;min-height:100vh;}
-input,select,button{font-family:inherit;font-size:14px;}
+body{background:var(--bg);font-family:var(--font);font-size:var(--fs-body);line-height:var(--lh);color:var(--text);min-height:100vh;}
+input,select,button{font-family:inherit;font-size:var(--fs-body);}
+button{min-height:var(--tap);touch-action:manipulation;}
+input,select{min-height:var(--tap);}
 button{cursor:pointer;border:none;border-radius:8px;font-weight:700;transition:opacity .15s;}
 button:disabled{opacity:0.4;cursor:not-allowed;}
-input,select{background:#22263a;border:1px solid #2e3250;border-radius:8px;color:#e8eaf0;padding:8px 12px;width:100%;outline:none;}
-select option{background:#22263a;}
-.card{background:#1a1d27;border:1px solid #2e3250;border-radius:14px;padding:20px;}
-.btn-primary{background:#f5a623;color:#0f1117;padding:8px 16px;}
-.btn-ghost{background:#22263a;color:#e8eaf0;border:1px solid #2e3250;padding:8px 16px;}
-.btn-danger{background:#e05252;color:#fff;padding:8px 16px;}
-.btn-success{background:#4caf80;color:#0f1117;padding:8px 16px;}
-.btn-info{background:#5b8ef5;color:#fff;padding:8px 16px;}
-.badge{border-radius:99px;padding:2px 10px;font-size:12px;font-weight:700;display:inline-block;}
-h2{color:#e8eaf0;margin-bottom:20px;font-size:20px;}
+input,select{background:var(--bg);border:1px solid var(--line);border-radius:10px;color:var(--text);padding:8px 12px;width:100%;outline:none;}
+select option{background:var(--bg);}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:20px;}
+.btn-primary{background:var(--accent-solid);color:var(--on-accent);min-height:var(--tap-main);padding:8px 16px;}
+.btn-ghost{background:var(--card);color:var(--text);border:1px solid var(--line);padding:8px 16px;}
+.btn-danger{background:var(--danger);color:#fff;min-height:var(--tap-main);padding:8px 16px;}
+.btn-success{background:var(--ok);color:#fff;min-height:var(--tap-main);padding:8px 16px;}
+.btn-info{background:var(--accent-ink);color:#fff;padding:8px 16px;}
+.badge{border-radius:99px;padding:2px 10px;font-size:14px;font-weight:700;display:inline-block;}
+h2{color:#1C2B33;margin-bottom:20px;font-size:20px;}
 .grid-tables{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px;}
 .grid-auto{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px;}
-.spinner{width:40px;height:40px;border:4px solid #2e3250;border-top:4px solid #f5a623;border-radius:50%;animation:spin 1s linear infinite;margin:60px auto;}
+.spinner{width:40px;height:40px;border:4px solid #D9E6EF;border-top:4px solid #0073AD;border-radius:50%;animation:spin 1s linear infinite;margin:60px auto;}
 @keyframes spin{to{transform:rotate(360deg)}}
-.toast{position:fixed;bottom:24px;right:24px;background:#1a1d27;border-radius:10px;padding:12px 20px;font-weight:700;font-size:14px;z-index:9999;box-shadow:0 4px 20px rgba(0,0,0,.4);max-width:320px;animation:fadeIn .2s;}
+.toast{position:fixed;bottom:24px;right:24px;background:#F5F9FC;border-radius:10px;padding:12px 20px;font-weight:700;font-size:16px;z-index:9999;box-shadow:0 4px 20px rgba(0,0,0,.4);max-width:320px;animation:fadeIn .2s;}
 @keyframes fadeIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
-nav{background:#1a1d27;border-bottom:1px solid #2e3250;padding:8px 16px;min-height:54px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;position:sticky;top:0;z-index:100;}
-.nav-btn{background:transparent;border:1px solid transparent;color:#9ca3af;padding:5px 10px;font-size:12px;border-radius:7px;position:relative;}
-.nav-btn.active{background:rgba(245,166,35,.13);border-color:#f5a623;color:#f5a623;}
-.badge-dot{position:absolute;top:-4px;right:-4px;background:#e05252;color:#fff;border-radius:99px;font-size:10px;font-weight:800;min-width:16px;height:16px;display:flex;align-items:center;justify-content:center;padding:0 3px;}
+nav{background:#F5F9FC;border-bottom:1px solid #D9E6EF;padding:8px 16px;min-height:54px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;position:sticky;top:0;z-index:100;}
+.nav-btn{background:transparent;border:1px solid transparent;color:#5C7180;padding:5px 10px;font-size:14px;border-radius:7px;position:relative;}
+.nav-btn.active{background:rgba(0,115,173,.13);border-color:#0073AD;color:#0073AD;}
+.badge-dot{position:absolute;top:-4px;right:-4px;background:#C62828;color:#fff;border-radius:99px;font-size:14px;font-weight:800;min-width:16px;height:16px;display:flex;align-items:center;justify-content:center;padding:0 3px;}
 main{padding:24px;max-width:1200px;margin:0 auto;}
 .order-layout{display:flex;gap:16px;height:calc(100vh - 120px);}
 .menu-grid{flex:1;display:flex;flex-direction:column;overflow:hidden;}
 .menu-items{flex:1;overflow-y:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;align-content:start;}
-.order-panel{width:300px;background:#1a1d27;border:1px solid #2e3250;border-radius:14px;display:flex;flex-direction:column;padding:16px;}
+.order-panel{width:300px;background:#F5F9FC;border:1px solid #D9E6EF;border-radius:14px;display:flex;flex-direction:column;padding:16px;}
 .order-list{flex:1;overflow-y:auto;}
-.cat-btn{padding:6px 14px;border-radius:99px;border:1px solid #2e3250;background:transparent;color:#9ca3af;font-size:13px;font-weight:600;}
-.cat-btn.active{border-color:#f5a623;background:rgba(245,166,35,.13);color:#f5a623;}
-.menu-item{background:#1a1d27;border:1px solid #2e3250;border-radius:10px;padding:14px 12px;cursor:pointer;}
-.menu-item:hover{border-color:#f5a623;}
-.sep{border:none;border-top:1px solid #2e3250;margin:0;}
+.cat-btn{padding:6px 14px;border-radius:99px;border:1px solid #D9E6EF;background:transparent;color:#5C7180;font-size:14px;font-weight:600;}
+.cat-btn.active{border-color:#0073AD;background:rgba(0,115,173,.13);color:#0073AD;}
+.menu-item{background:#F5F9FC;border:1px solid #D9E6EF;border-radius:10px;padding:14px 12px;cursor:pointer;}
+.menu-item:hover{border-color:#0073AD;}
+.sep{border:none;border-top:1px solid #D9E6EF;margin:0;}
 details summary{cursor:pointer;list-style:none;}
 details summary::-webkit-details-marker{display:none;}
 ::-webkit-scrollbar{width:6px;}
-::-webkit-scrollbar-track{background:#1a1d27;}
-::-webkit-scrollbar-thumb{background:#2e3250;border-radius:3px;}
+::-webkit-scrollbar-track{background:#F5F9FC;}
+::-webkit-scrollbar-thumb{background:#D9E6EF;border-radius:3px;}
 
 /* ─────────── スマホ対応（iPhone等の狭い画面） ─────────── */
 @media (max-width: 768px){
   main{padding:12px;}
   nav{padding:8px 12px;}
-  .nav-btn{padding:5px 8px;font-size:11px;}
+  .nav-btn{padding:5px 8px;font-size:14px;}
 
   /* 注文画面：横並び2カラム→縦積みに変更 */
   .order-layout{flex-direction:column;height:auto;}
@@ -78,8 +92,8 @@ details summary::-webkit-details-marker{display:none;}
 }
 
 @media (max-width: 480px){
-  .nav-btn{padding:4px 6px;font-size:10px;}
-  nav > div:first-child span{font-size:14px;}
+  .nav-btn{padding:4px 6px;font-size:14px;}
+  nav > div:first-child span{font-size:16px;}
 }
 </style>
 </head>
@@ -94,7 +108,7 @@ details summary::-webkit-details-marker{display:none;}
 let STATE = {
   view: 'login',
   tables: [], menu: [], categories: [], shop: {name:'POSシステム'},
-  sales: [], cashLogs: [],
+  sales: [], cashLogs: [], specialDays: {},
   selId: null,
   toasts: [],
   loading: false,
@@ -195,18 +209,18 @@ function dateBadgeHtml(k){
   const dow = new Date(k+'T00:00:00').getDay();
   const hName = jpHolidayName(k);
   const eve = !hName && isJpHolidayEve(k);
-  let color = '#e8eaf0';
-  if(hName || dow===0) color = '#e05252'; // 祝日・日曜は赤
-  else if(dow===6) color = '#5b8ef5'; // 土曜は青
-  else if(eve) color = '#f5a623'; // 祝前日はオレンジ
-  const tag = hName ? `<span style="font-size:10px;color:#e05252;margin-left:4px;">祝</span>` : (eve ? `<span style="font-size:10px;color:#f5a623;margin-left:4px;">祝前</span>` : '');
+  let color = '#1C2B33';
+  if(hName || dow===0) color = '#C62828'; // 祝日・日曜は赤
+  else if(dow===6) color = '#0072B0'; // 土曜は青
+  else if(eve) color = '#0073AD'; // 祝前日はオレンジ
+  const tag = hName ? `<span style="font-size:14px;color:#C62828;margin-left:4px;">祝</span>` : (eve ? `<span style="font-size:14px;color:#0073AD;margin-left:4px;">祝前</span>` : '');
   return `<span style="color:${color};">${k}(${DOW_LABELS[dow]})</span>${tag}`;
 }
 const nowStr    = () => new Date().toLocaleString('ja-JP',{year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'});
 function elapsed(t){if(!t)return'';const m=Math.floor((Date.now()-new Date(t))/60000);return m<60?m+'分':Math.floor(m/60)+'時間'+m%60+'分';}
 function padStr(str,w){let n=0;for(const c of str)n+=c.charCodeAt(0)>0x7f?2:1;return str+' '.repeat(Math.max(0,w-n));}
 
-const SC = {'空席':'#4caf80','使用中':'#5b8ef5','会計待ち':'#f5a623'};
+const SC = {'空席':'#1E7D46','使用中':'#0072B0','会計待ち':'#0073AD'};
 
 function badge(text, color){
   return `<span class="badge" style="background:${color}22;color:${color};border:1px solid ${color}55">${text}</span>`;
@@ -217,7 +231,7 @@ function btn(text, variant, onclick, extra='', disabled=false){
 
 let toastTimer = null;
 function showToast(msg, type='ok'){
-  const color = type==='error'?'#e05252':'#4caf80';
+  const color = type==='error'?'#C62828':'#1E7D46';
   const icon  = type==='error'?'❌':'✅';
   const el = document.getElementById('toast-area');
   if(el) el.innerHTML = `<div class="toast" style="color:${color};border:1px solid ${color}">${icon} ${msg}</div>`;
@@ -263,12 +277,12 @@ function confirm2(msg, onOk){
   const overlay = document.createElement('div');
   overlay.style.cssText='position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.6);z-index:9998;display:flex;align-items:center;justify-content:center;padding:24px;';
   overlay.innerHTML=`
-    <div style="background:#1a1d27;border:1px solid #2e3250;border-radius:16px;padding:28px 32px;max-width:360px;width:100%;box-shadow:0 8px 32px rgba(0,0,0,.5);">
+    <div style="background:#F5F9FC;border:1px solid #D9E6EF;border-radius:16px;padding:28px 32px;max-width:360px;width:100%;box-shadow:0 8px 32px rgba(0,0,0,.5);">
       <div style="font-size:20px;margin-bottom:12px;">⚠️</div>
-      <div style="color:#e8eaf0;font-size:15px;line-height:1.6;margin-bottom:24px;">${msg}</div>
+      <div style="color:#1C2B33;font-size:16px;line-height:1.6;margin-bottom:24px;">${msg}</div>
       <div style="display:flex;gap:10px;">
-        <button onclick="this.closest('div[style*=fixed]').remove()" style="flex:1;padding:12px 0;background:#22263a;border:1px solid #2e3250;border-radius:8px;color:#9ca3af;font-weight:700;font-size:14px;cursor:pointer;">キャンセル</button>
-        <button id="confirm-ok-btn" style="flex:1;padding:12px 0;background:#e05252;border:none;border-radius:8px;color:#fff;font-weight:700;font-size:14px;cursor:pointer;">削除する</button>
+        <button onclick="this.closest('div[style*=fixed]').remove()" style="flex:1;padding:12px 0;background:#E3F2FB;border:1px solid #D9E6EF;border-radius:8px;color:#5C7180;font-weight:700;font-size:16px;cursor:pointer;">キャンセル</button>
+        <button id="confirm-ok-btn" style="flex:1;padding:12px 0;background:#C62828;border:none;border-radius:8px;color:#fff;font-weight:700;font-size:16px;cursor:pointer;">削除する</button>
       </div>
     </div>`;
   document.body.appendChild(overlay);
@@ -280,11 +294,11 @@ function confirmAction(msg, label, onOk){
   const overlay = document.createElement('div');
   overlay.style.cssText='position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.6);z-index:9998;display:flex;align-items:center;justify-content:center;padding:24px;';
   overlay.innerHTML=`
-    <div style="background:#1a1d27;border:1px solid #2e3250;border-radius:16px;padding:28px 32px;max-width:360px;width:100%;box-shadow:0 8px 32px rgba(0,0,0,.5);">
-      <div style="color:#e8eaf0;font-size:15px;line-height:1.6;margin-bottom:24px;">${msg}</div>
+    <div style="background:#F5F9FC;border:1px solid #D9E6EF;border-radius:16px;padding:28px 32px;max-width:360px;width:100%;box-shadow:0 8px 32px rgba(0,0,0,.5);">
+      <div style="color:#1C2B33;font-size:16px;line-height:1.6;margin-bottom:24px;">${msg}</div>
       <div style="display:flex;gap:10px;">
-        <button onclick="this.closest('div[style*=fixed]').remove()" style="flex:1;padding:12px 0;background:#22263a;border:1px solid #2e3250;border-radius:8px;color:#9ca3af;font-weight:700;font-size:14px;cursor:pointer;">キャンセル</button>
-        <button id="confirm-ok-btn" style="flex:1;padding:12px 0;background:#f5a623;border:none;border-radius:8px;color:#0f1117;font-weight:700;font-size:14px;cursor:pointer;">${label}</button>
+        <button onclick="this.closest('div[style*=fixed]').remove()" style="flex:1;padding:12px 0;background:#E3F2FB;border:1px solid #D9E6EF;border-radius:8px;color:#5C7180;font-weight:700;font-size:16px;cursor:pointer;">キャンセル</button>
+        <button id="confirm-ok-btn" style="flex:1;padding:12px 0;background:#0073AD;border:none;border-radius:8px;color:#FFFFFF;font-weight:700;font-size:16px;cursor:pointer;">${label}</button>
       </div>
     </div>`;
   document.body.appendChild(overlay);
@@ -344,6 +358,33 @@ const sdb = {
   delete: (t, filters)      => sfetch(t, {method:'DELETE', filters}),
 };
 
+// 特別日(誕生日・貸切など、平均から除く日)。テーブル未作成・取得失敗でもPOS本体には影響させない
+async function loadSpecialDays(){
+  try{
+    const rows=await sdb.get('special_days');
+    STATE.specialDays={};
+    if(Array.isArray(rows)) rows.forEach(r=>{ STATE.specialDays[r.date]=r.reason||''; });
+  }catch(e){ STATE.specialDays=STATE.specialDays||{}; }
+}
+async function toggleSpecialDay(date){
+  try{
+    if(date in STATE.specialDays){
+      await sdb.delete('special_days',[['date','eq',date]]);
+      delete STATE.specialDays[date];
+      showToast(date+' の特別日を解除しました');
+    }else{
+      const reason=prompt(date+' を特別日にします。理由(任意。例: 誕生日・貸切)','');
+      if(reason===null) return;
+      await sdb.insert('special_days',{date,reason:reason.trim()||null});
+      STATE.specialDays[date]=reason.trim();
+      showToast(date+' を特別日にしました(平均から除外)');
+    }
+    render();
+  }catch(e){
+    showToast('特別日の保存に失敗しました: '+e.message,'error');
+  }
+}
+
 // 本日の予約(テーブルカードの「予約あり」表示用)。取得に失敗してもPOS本体には影響させない
 async function loadResv(){
   try{
@@ -370,13 +411,13 @@ function resvStillShown(r){
 function unprocBanner(){
   const n=(STATE.resvUnproc||[]).length;
   if(!n) return '';
-  return `<div class="card" onclick="location.href='https://yskm10.github.io/pos/reservation.html'" style="margin-bottom:12px;border-left:3px solid #f5a623;cursor:pointer;"><div style="color:#f5a623;font-weight:800;font-size:14px;">⚠ 予約の未処理 ${n}件</div><div style="color:#9ca3af;font-size:12px;margin-top:4px;">予約時刻から2時間以上たっても「予約中」のままです。タップして、来店済かキャンセルかを決めてください。</div></div>`;
+  return `<div class="card" onclick="location.href='https://yskm10.github.io/pos/reservation.html'" style="margin-bottom:12px;border-left:3px solid #0073AD;cursor:pointer;"><div style="color:#0073AD;font-weight:800;font-size:16px;">⚠ 予約の未処理 ${n}件</div><div style="color:#5C7180;font-size:14px;margin-top:4px;">予約時刻から2時間以上たっても「予約中」のままです。タップして、来店済かキャンセルかを決めてください。</div></div>`;
 }
 function resvOfTable(id){ return (STATE.resvToday||[]).filter(r=>(r.all_tables||r.tids.includes(id))&&resvStillShown(r)); }
 setInterval(()=>{ if(ACCESS_TOKEN&&!document.hidden){ loadResv().then(()=>{ if(STATE.view==='tables') render(); }); } },120000);
 
 // ═══════════════════════════════════════════
-// お客様(顧客)の選択: 売上・テーブルに顧客を結びつける(店主の顧客別売上用)
+// お客様(顧客)の選択: 売上・テーブルに顧客を結びつける(オーナーの顧客別売上用)
 // SQL(sql/customer_pos.sql)を実行済みで、tables に customer_id 列がある時だけ動く。
 // ═══════════════════════════════════════════
 const custReady=()=>Array.isArray(STATE.tables)&&STATE.tables.length>0&&('customer_id' in STATE.tables[0]);
@@ -395,21 +436,21 @@ function loadCustNames(){
     render();
   }).catch(()=>{ ids.forEach(i=>_custPending.delete(i)); });
 }
-const custStTag=st=>st==='stopped'?'<span style="background:rgba(224,82,82,.25);color:#ff8585;font-size:10px;font-weight:700;padding:1px 6px;border-radius:6px;margin-left:6px;">受付停止</span>':st==='caution'?'<span style="background:rgba(245,166,35,.25);color:#f5a623;font-size:10px;font-weight:700;padding:1px 6px;border-radius:6px;margin-left:6px;">要注意</span>':'';
+const custStTag=st=>st==='stopped'?'<span style="background:rgba(198,40,40,.25);color:#C62828;font-size:14px;font-weight:700;padding:1px 6px;border-radius:6px;margin-left:6px;">受付停止</span>':st==='caution'?'<span style="background:rgba(0,115,173,.25);color:#0073AD;font-size:14px;font-weight:700;padding:1px 6px;border-radius:6px;margin-left:6px;">要注意</span>':'';
 function customerChip(t,big){
   if(!custReady()||!t) return '';
   const pad=big?'10px 14px':'7px 10px';
   if(t.customer_id){
     const c=STATE.custCache[t.customer_id]||{};
     return `<div style="display:flex;align-items:center;gap:6px;margin-bottom:${big?0:12}px;padding:${pad};background:rgba(167,139,250,.12);border:1px solid rgba(167,139,250,.35);border-radius:8px;">
-      <span style="flex:1;color:#c4b5fd;font-weight:700;font-size:${big?15:13}px;">👤 ${esc2(custName(t.customer_id))}${custStTag(c.status)}</span>
-      <button class="btn-ghost" onclick="openCustomerPicker()" style="padding:5px 10px;font-size:12px;">変更</button>
-      <button class="btn-ghost" onclick="clearCustomer()" style="padding:5px 10px;font-size:12px;" title="お客様を外す">✕</button></div>`;
+      <span style="flex:1;color:#6D4FC2;font-weight:700;font-size:${big?16:14}px;">👤 ${esc2(custName(t.customer_id))}${custStTag(c.status)}</span>
+      <button class="btn-ghost" onclick="openCustomerPicker()" style="padding:5px 10px;font-size:14px;">変更</button>
+      <button class="btn-ghost" onclick="clearCustomer()" style="padding:5px 10px;font-size:14px;" title="お客様を外す">✕</button></div>`;
   }
   const rs=(STATE.resvToday||[]).filter(r=>(r.all_tables||r.tids.includes(t.id))&&(r.guest_phone||r.guest_name)).slice(0,1);
   return `<div style="margin-bottom:${big?0:12}px;">
-    <button class="btn-ghost" onclick="openCustomerPicker()" style="width:100%;padding:${pad};font-size:13px;">👤 お客様を選ぶ(任意)</button>
-    ${rs.map(r=>`<button onclick="pickResvCustomer(${r.id})" style="width:100%;margin-top:6px;padding:7px 10px;background:rgba(96,165,250,.12);border:1px solid rgba(96,165,250,.35);border-radius:8px;color:#93c5fd;font-size:12px;font-weight:700;">📅 予約の方: ${esc2(r.guest_name||'')}様 → お客様にする</button>`).join('')}</div>`;
+    <button class="btn-ghost" onclick="openCustomerPicker()" style="width:100%;padding:${pad};font-size:14px;">👤 お客様を選ぶ(任意)</button>
+    ${rs.map(r=>`<button onclick="pickResvCustomer(${r.id})" style="width:100%;margin-top:6px;padding:7px 10px;background:rgba(96,165,250,.12);border:1px solid rgba(96,165,250,.35);border-radius:8px;color:#0072B0;font-size:14px;font-weight:700;">📅 予約の方: ${esc2(r.guest_name||'')}様 → お客様にする</button>`).join('')}</div>`;
 }
 async function setTableCustomer(id,name,status){
   STATE.custCache[id]={name,status:status||'normal'};
@@ -441,22 +482,22 @@ function openCustomerPicker(q0){
         ${canReg?'<button class="btn-ghost" onclick="custShowForm()" style="flex:1;padding:10px 0;">＋ 新規登録</button>':''}
         <button class="btn-ghost" onclick="document.getElementById(\'custPick\').remove()" style="flex:1;padding:10px 0;">閉じる</button>
       </div>
-      ${canReg?'':'<div style="color:#6b7280;font-size:11px;margin-top:8px;">新しいお客様の登録は、店主・店長・レジが行います</div>'}
+      ${canReg?'':'<div style="color:#5C7180;font-size:14px;margin-top:8px;">新しいお客様の登録は、オーナー・店長・レジが行います</div>'}
     </div></div>`;
   document.body.appendChild(ov);
   const qi=document.getElementById('cpQ');
   qi.oninput=()=>{ clearTimeout(_custTimer); _custTimer=setTimeout(custDoSearch,250); };
   qi.focus(); if(q0) custDoSearch();
-  else document.getElementById('cpRes').innerHTML='<div style="color:#6b7280;font-size:12px;">名前(例:田中)やかな、電話番号で探せます</div>';
+  else document.getElementById('cpRes').innerHTML='<div style="color:#5C7180;font-size:14px;">名前(例:田中)やかな、電話番号で探せます</div>';
 }
 async function custDoSearch(){
   const q=(document.getElementById('cpQ')||{}).value||''; const el=document.getElementById('cpRes'); if(!el) return;
-  if(q.replace(/[\s　]/g,'').length<2){ el.innerHTML='<div style="color:#6b7280;font-size:12px;">2文字以上入力してください</div>'; return; }
+  if(q.replace(/[\s　]/g,'').length<2){ el.innerHTML='<div style="color:#5C7180;font-size:14px;">2文字以上入力してください</div>'; return; }
   const {data,error}=await sb.rpc('pos_search_customers',{p_q:q});
-  if(error){ el.innerHTML='<div style="color:#e05252;font-size:12px;">検索に失敗しました</div>'; return; }
+  if(error){ el.innerHTML='<div style="color:#C62828;font-size:14px;">検索に失敗しました</div>'; return; }
   const list=Array.isArray(data)?data:[];
   window._custList=list;
-  el.innerHTML=list.length?list.map((c,i)=>`<button onclick="custPick(${i})" style="display:block;width:100%;text-align:left;padding:10px 12px;margin-bottom:6px;background:#22263a;border:1px solid #2e3250;border-radius:8px;color:#e8eaf0;font-size:15px;font-weight:700;">${esc2(c.name)}${c.kana?`<span style="color:#9ca3af;font-size:11px;font-weight:400;margin-left:8px;">${esc2(c.kana)}</span>`:''}${custStTag(c.status)}</button>`).join(''):'<div style="color:#9ca3af;font-size:13px;">該当するお客様がいません</div>';
+  el.innerHTML=list.length?list.map((c,i)=>`<button onclick="custPick(${i})" style="display:block;width:100%;text-align:left;padding:10px 12px;margin-bottom:6px;background:#E3F2FB;border:1px solid #D9E6EF;border-radius:8px;color:#1C2B33;font-size:16px;font-weight:700;">${esc2(c.name)}${c.kana?`<span style="color:#5C7180;font-size:14px;font-weight:400;margin-left:8px;">${esc2(c.kana)}</span>`:''}${custStTag(c.status)}</button>`).join(''):'<div style="color:#5C7180;font-size:14px;">該当するお客様がいません</div>';
 }
 async function custPick(i){
   const c=(window._custList||[])[i]; if(!c) return;
@@ -468,11 +509,11 @@ function custShowForm(){
   const el=document.getElementById('cpMain');
   const inp='style="width:100%;font-size:16px;"';
   el.innerHTML=`<div style="font-weight:800;font-size:16px;margin-bottom:10px;">＋ お客様の新規登録</div>
-    <div style="display:flex;gap:8px;margin-bottom:8px;"><div style="flex:1;"><div style="color:#9ca3af;font-size:11px;margin-bottom:3px;">姓(必須)</div><input id="cfLast" ${inp} placeholder="田中"></div>
-    <div style="flex:1;"><div style="color:#9ca3af;font-size:11px;margin-bottom:3px;">名</div><input id="cfFirst" ${inp} placeholder="太郎"></div></div>
-    <div style="margin-bottom:8px;"><div style="color:#9ca3af;font-size:11px;margin-bottom:3px;">よみがな(検索しやすくなります)</div><input id="cfKana" ${inp} placeholder="たなか たろう"></div>
-    <div style="margin-bottom:8px;"><div style="color:#9ca3af;font-size:11px;margin-bottom:3px;">電話番号(わかれば。ハイフンなし)</div><input id="cfPhone" ${inp} inputmode="numeric" placeholder="09000000000"></div>
-    <div id="cfMsg" style="color:#e05252;font-size:12px;min-height:16px;"></div>
+    <div style="display:flex;gap:8px;margin-bottom:8px;"><div style="flex:1;"><div style="color:#5C7180;font-size:14px;margin-bottom:3px;">姓(必須)</div><input id="cfLast" ${inp} placeholder="田中"></div>
+    <div style="flex:1;"><div style="color:#5C7180;font-size:14px;margin-bottom:3px;">名</div><input id="cfFirst" ${inp} placeholder="太郎"></div></div>
+    <div style="margin-bottom:8px;"><div style="color:#5C7180;font-size:14px;margin-bottom:3px;">よみがな(検索しやすくなります)</div><input id="cfKana" ${inp} placeholder="たなか たろう"></div>
+    <div style="margin-bottom:8px;"><div style="color:#5C7180;font-size:14px;margin-bottom:3px;">電話番号(わかれば。ハイフンなし)</div><input id="cfPhone" ${inp} inputmode="numeric" placeholder="09000000000"></div>
+    <div id="cfMsg" style="color:#C62828;font-size:14px;min-height:16px;"></div>
     <div style="display:flex;gap:8px;margin-top:8px;"><button class="btn-ghost" onclick="openCustomerPicker()" style="flex:1;padding:10px 0;">戻る</button>
     <button class="btn-success" onclick="custSubmitForm()" style="flex:2;padding:10px 0;" id="cfBtn">登録して選ぶ</button></div>`;
   document.getElementById('cfLast').focus();
@@ -483,7 +524,7 @@ async function custSubmitForm(){
   const b=document.getElementById('cfBtn'); b.disabled=true;
   const {data,error}=await sb.rpc('pos_create_customer',{p_last:last,p_first:g('cfFirst'),p_kana:g('cfKana'),p_phone:g('cfPhone')});
   b.disabled=false;
-  if(error||!data||!data.ok){ document.getElementById('cfMsg').textContent=(data&&data.message)||(data&&data.code==='forbidden'?'登録できるのは店主・店長です':'登録に失敗しました'); return; }
+  if(error||!data||!data.ok){ document.getElementById('cfMsg').textContent=(data&&data.message)||(data&&data.code==='forbidden'?'登録できるのはオーナー・店長です':'登録に失敗しました'); return; }
   document.getElementById('custPick').remove();
   await setTableCustomer(data.id,data.name,'normal');
   showToast(data.existing?(data.name+' さんは既に登録済みでした。お客様に設定しました'):(data.name+' さんを登録しました'));
@@ -504,6 +545,7 @@ async function loadAll(){
   STATE.sales      = Array.isArray(sa)?sa:[];
   STATE.cashLogs   = Array.isArray(cl)?cl:[];
   if(Array.isArray(sh)&&sh[0]) STATE.shop = JSON.parse(sh[0].value);
+  await loadSpecialDays();
   await loadResv();
 }
 
@@ -567,21 +609,21 @@ function viewLogin(){
     <div class="card" style="width:100%;max-width:420px;padding:40px;">
       <div style="text-align:center;margin-bottom:32px;">
         <div style="font-size:48px;margin-bottom:12px;">⬡</div>
-        <div style="color:#f5a623;font-weight:900;font-size:26px;">POSシステム</div>
-        <div style="color:#9ca3af;font-size:14px;margin-top:6px;">ログインしてください</div>
+        <div style="color:#0073AD;font-weight:900;font-size:26px;">POSシステム</div>
+        <div style="color:#5C7180;font-size:16px;margin-top:6px;">ログインしてください</div>
       </div>
       <div style="margin-bottom:16px;">
-        <div style="color:#9ca3af;font-size:12px;margin-bottom:4px;">メールアドレス</div>
+        <div style="color:#5C7180;font-size:14px;margin-bottom:4px;">メールアドレス</div>
         <input id="pos-login-email" type="email" autocomplete="username">
       </div>
       <div style="margin-bottom:20px;">
-        <div style="color:#9ca3af;font-size:12px;margin-bottom:4px;">パスワード</div>
+        <div style="color:#5C7180;font-size:14px;margin-bottom:4px;">パスワード</div>
         <input id="pos-login-password" type="password" autocomplete="current-password">
       </div>
       <div id="pos-login-err"></div>
       <button class="btn-primary" onclick="doPosLogin()" style="width:100%;padding:13px 0;font-size:16px;" id="pos-login-btn">ログイン</button>
       <div style="text-align:center;margin-top:18px;">
-        <a href="./home.html" style="color:#5b8ef5;font-size:12.5px;text-decoration:none;">アカウントが無い方はこちら</a>
+        <a href="./home.html" style="color:#0072B0;font-size:14px;text-decoration:none;">アカウントが無い方はこちら</a>
       </div>
     </div>
   </div>`;
@@ -591,8 +633,8 @@ function viewNoAccess(){
   <div style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;">
     <div class="card" style="width:100%;max-width:420px;padding:40px;text-align:center;">
       <div style="font-size:48px;margin-bottom:12px;">⬡</div>
-      <div style="color:#f5a623;font-weight:900;font-size:22px;margin-bottom:16px;">POSシステム</div>
-      <div style="color:#9ca3af;font-size:13px;line-height:1.8;margin-bottom:24px;">このアカウントにはレジ画面の閲覧権限がありません。<br>店主に権限設定を依頼してください。</div>
+      <div style="color:#0073AD;font-weight:900;font-size:22px;margin-bottom:16px;">POSシステム</div>
+      <div style="color:#5C7180;font-size:14px;line-height:1.8;margin-bottom:24px;">このアカウントにはレジ画面の閲覧権限がありません。<br>オーナーに権限設定を依頼してください。</div>
       <button class="btn-ghost" onclick="doPosLogout()" style="width:100%;padding:12px 0;">ログアウト</button>
     </div>
   </div>`;
@@ -602,7 +644,7 @@ async function doPosLogin(){
   const password = document.getElementById('pos-login-password').value;
   const errEl = document.getElementById('pos-login-err');
   errEl.innerHTML='';
-  if(!email||!password){ errEl.innerHTML='<div style="color:#e05252;font-size:13px;margin-bottom:12px;">メールアドレスとパスワードを入力してください</div>'; return; }
+  if(!email||!password){ errEl.innerHTML='<div style="color:#C62828;font-size:14px;margin-bottom:12px;">メールアドレスとパスワードを入力してください</div>'; return; }
   const btn = document.getElementById('pos-login-btn');
   btn.disabled=true; btn.textContent='ログイン中…';
   try{
@@ -610,7 +652,7 @@ async function doPosLogin(){
     if(error) throw error;
     await afterPosLogin(data.session);
   }catch(e){
-    errEl.innerHTML = `<div style="color:#e05252;font-size:13px;margin-bottom:12px;">ログインに失敗しました: ${e.message}</div>`;
+    errEl.innerHTML = `<div style="color:#C62828;font-size:14px;margin-bottom:12px;">ログインに失敗しました: ${e.message}</div>`;
     btn.disabled=false; btn.textContent='ログイン';
   }
 }
@@ -628,7 +670,7 @@ async function afterPosLogin(session){
     const { data, error } = await sb.from('staff').select('role,punch_display,attendance_enabled').eq('auth_user_id', session.user.id).maybeSingle();
     if(error) throw error;
     CURRENT_ROLE = data ? data.role : null;
-    // 打刻QRを出せるのは、店主かQR表示端末に設定されたアカウント。打刻の対象者は出せない(自宅で自分のQRを出して打刻する不正の防止。サーバー側でも同じ判定)
+    // 打刻QRを出せるのは、オーナーかQR表示端末に設定されたアカウント。打刻の対象者は出せない(自宅で自分のQRを出して打刻する不正の防止。サーバー側でも同じ判定)
     PUNCH_QR_ALLOWED = !!data && !data.attendance_enabled && (data.role==='owner' || !!data.punch_display) && data.role!=='accounting';
   }catch(e){ console.error(e); CURRENT_ROLE = null; }
 
@@ -672,20 +714,20 @@ async function arriveResv(rid,tid){
 function viewTables(){
   const cards = STATE.tables.map(t=>{
     const order = JSON.parse(t.order_json||'[]');
-    const color = SC[t.status]||'#6b7280';
+    const color = SC[t.status]||'#5C7180';
     const resetBtn = t.status!=='空席'
-      ? `<button onclick="event.stopPropagation();resetTable('${t.id}')" style="margin-top:8px;width:100%;padding:5px 0;background:rgba(107,114,128,.2);border:1px solid #2e3250;border-radius:6px;color:#9ca3af;font-size:11px;font-weight:700;">🔓 空席に戻す</button>`
+      ? `<button onclick="event.stopPropagation();resetTable('${t.id}')" style="margin-top:8px;width:100%;padding:5px 0;background:rgba(107,114,128,.2);border:1px solid #D9E6EF;border-radius:6px;color:#5C7180;font-size:14px;font-weight:700;">🔓 空席に戻す</button>`
       : '';
     return `<div class="card" onclick="selectTable('${t.id}')" style="border:2px solid ${color}55;cursor:pointer;padding:16px;">
       <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px;">
-        <span style="color:#e8eaf0;font-weight:800;font-size:16px;line-height:1.3;">${t.name}</span>
-        <span style="color:#6b7280;font-size:11px;">${t.seats}席</span>
+        <span style="color:#1C2B33;font-weight:800;font-size:16px;line-height:1.3;">${t.name}</span>
+        <span style="color:#5C7180;font-size:14px;">${t.seats}席</span>
       </div>
       ${badge(t.status, color)}
-      ${t.status!=='空席'?`<div style="color:#9ca3af;font-size:11px;margin-top:6px;">${elapsed(t.opened_at)}</div>`:''}
-      ${(custReady()&&t.customer_id&&t.status!=='空席')?`<div style="color:#c4b5fd;font-size:12px;font-weight:700;margin-top:4px;">👤 ${esc2(custName(t.customer_id))}</div>`:''}
-      ${t.status!=='空席'?`<div style="color:#f5a623;font-size:13px;margin-top:4px;font-weight:700;">${fmt(calcTotal(calcSub(order)))}</div>`:''}
-      ${resvOfTable(t.id).slice(0,2).map(r=>`<div onclick="event.stopPropagation();arriveResv('${r.id}','${t.id}')" style="cursor:pointer;margin-top:6px;padding:3px 6px;background:rgba(96,165,250,.15);border-left:3px solid #60a5fa;border-radius:4px;color:#93c5fd;font-size:11px;font-weight:700;line-height:1.35;">📅 ${minHM(r.start_min)} ${esc2(r.guest_name||'')}様 ${r.party_size}名${r.kind==='course'?'・コース':r.kind==='private'?'・貸切':''} <span style="font-weight:400;opacity:.8;">▸来店</span></div>`).join('')}
+      ${t.status!=='空席'?`<div style="color:#5C7180;font-size:14px;margin-top:6px;">${elapsed(t.opened_at)}</div>`:''}
+      ${(custReady()&&t.customer_id&&t.status!=='空席')?`<div style="color:#6D4FC2;font-size:14px;font-weight:700;margin-top:4px;">👤 ${esc2(custName(t.customer_id))}</div>`:''}
+      ${t.status!=='空席'?`<div style="color:#0073AD;font-size:14px;margin-top:4px;font-weight:700;">${fmt(calcTotal(calcSub(order)))}</div>`:''}
+      ${resvOfTable(t.id).slice(0,2).map(r=>`<div onclick="event.stopPropagation();arriveResv('${r.id}','${t.id}')" style="cursor:pointer;margin-top:6px;padding:3px 6px;background:rgba(96,165,250,.15);border-left:3px solid #0072B0;border-radius:4px;color:#0072B0;font-size:14px;font-weight:700;line-height:1.35;">📅 ${minHM(r.start_min)} ${esc2(r.guest_name||'')}様 ${r.party_size}名${r.kind==='course'?'・コース':r.kind==='private'?'・貸切':''} <span style="font-weight:400;opacity:.8;">▸来店</span></div>`).join('')}
       ${resetBtn}
     </div>`;
   }).join('');
@@ -694,7 +736,7 @@ function viewTables(){
 
 
 async function resetTable(id){
-  confirm2('このテーブルを空席に戻しますか？<br><span style="font-size:12px;color:#9ca3af;">注文データはクリアされます</span>', async()=>{
+  confirm2('このテーブルを空席に戻しますか？<br><span style="font-size:14px;color:#5C7180;">注文データはクリアされます</span>', async()=>{
     await syncTable(id,cpatch({status:'空席',order_json:'[]',opened_at:null}));
     showToast('空席に戻しました');
   });
@@ -725,36 +767,36 @@ function viewOrder(){
   const catBtns = cats.map(c=>`<button class="cat-btn ${cat===c?'active':''}" onclick="setOrderCat('${c}')">${c}</button>`).join('');
   const menuItems = filtered.map(item=>`
     <div class="menu-item" onclick="addItem(${item.id})" data-id="${item.id}">
-      <div style="font-size:11px;color:#6b7280;margin-bottom:4px;">${item.category}</div>
-      <div style="color:#e8eaf0;font-weight:700;font-size:15px;margin-bottom:6px;">${item.name}</div>
-      <div style="color:#f5a623;font-weight:800;">${fmt(item.price)}</div>
+      <div style="font-size:14px;color:#5C7180;margin-bottom:4px;">${item.category}</div>
+      <div style="color:#1C2B33;font-weight:700;font-size:16px;margin-bottom:6px;">${item.name}</div>
+      <div style="color:#0073AD;font-weight:800;">${fmt(item.price)}</div>
     </div>`).join('');
 
   const pendingRows = pending.map(item=>`
-    <div style="display:flex;justify-content:space-between;align-items:center;padding:7px 0;border-bottom:1px solid #2e3250;">
+    <div style="display:flex;justify-content:space-between;align-items:center;padding:7px 0;border-bottom:1px solid #D9E6EF;">
       <div style="flex:1;">
-        <div style="color:#e8eaf0;font-size:13px;font-weight:600;">${item.name}</div>
-        ${item.selectedOpts&&item.selectedOpts.length>0?`<div style="color:#f5a623;font-size:11px;">${item.selectedOpts.map(o=>o.chosen.map(c=>c.label).join('/')).join(' · ')}</div>`:''}
-        <div style="color:#9ca3af;font-size:11px;">${fmt(item.price)} × ${item.qty}</div>
+        <div style="color:#1C2B33;font-size:14px;font-weight:600;">${item.name}</div>
+        ${item.selectedOpts&&item.selectedOpts.length>0?`<div style="color:#0073AD;font-size:14px;">${item.selectedOpts.map(o=>o.chosen.map(c=>c.label).join('/')).join(' · ')}</div>`:''}
+        <div style="color:#5C7180;font-size:14px;">${fmt(item.price)} × ${item.qty}</div>
       </div>
       <div style="display:flex;gap:4px;align-items:center;">
-        <span style="color:#f5a623;font-weight:700;font-size:13px;">${fmt(item.price*item.qty)}</span>
-        <button style="background:rgba(76,175,128,.2);border:none;border-radius:5px;color:#4caf80;width:22px;height:22px;font-size:13px;padding:0;" onclick="markServed('${t.id}','${item.id}')" title="提供済みにする">✓</button>
-        <button style="background:rgba(224,82,82,.2);border:none;border-radius:5px;color:#e05252;width:22px;height:22px;font-weight:800;font-size:13px;padding:0;" onclick="removeItem('${item.id}')" title="1個減らす">−</button>
-        <button style="background:rgba(224,82,82,.35);border:none;border-radius:5px;color:#ff8585;width:22px;height:22px;font-size:12px;padding:0;" onclick="cancelOrderItem('${item.uid||item.id}')" title="この注文を取消">✕</button>
+        <span style="color:#0073AD;font-weight:700;font-size:14px;">${fmt(item.price*item.qty)}</span>
+        <button style="background:rgba(30,125,70,.2);border:none;border-radius:5px;color:#1E7D46;width:22px;height:22px;font-size:14px;padding:0;" onclick="markServed('${t.id}','${item.id}')" title="提供済みにする">✓</button>
+        <button style="background:rgba(198,40,40,.2);border:none;border-radius:5px;color:#C62828;width:22px;height:22px;font-weight:800;font-size:14px;padding:0;" onclick="removeItem('${item.id}')" title="1個減らす">−</button>
+        <button style="background:rgba(198,40,40,.35);border:none;border-radius:5px;color:#C62828;width:22px;height:22px;font-size:14px;padding:0;" onclick="cancelOrderItem('${item.uid||item.id}')" title="この注文を取消">✕</button>
       </div>
     </div>`).join('');
 
   const servedRows = served.length>0?`
     <details style="margin-top:8px;" open>
-      <summary style="color:#4caf80;font-size:11px;font-weight:700;">── 提供済み ${served.length}品 ──</summary>
-      ${served.map(item=>`<div style="display:flex;justify-content:space-between;align-items:center;padding:5px 0;font-size:13px;border-bottom:1px solid #2e3250;">
+      <summary style="color:#1E7D46;font-size:14px;font-weight:700;">── 提供済み ${served.length}品 ──</summary>
+      ${served.map(item=>`<div style="display:flex;justify-content:space-between;align-items:center;padding:5px 0;font-size:14px;border-bottom:1px solid #D9E6EF;">
         <div style="opacity:0.55;flex:1;">
-          <span style="color:#e8eaf0;text-decoration:line-through;">${item.name} × ${item.qty}</span>
-          ${item.selectedOpts&&item.selectedOpts.length>0?`<div style="color:#6b7280;font-size:10px;">${item.selectedOpts.map(o=>o.chosen.map(c=>c.label).join('/')).join(' · ')}</div>`:''}
+          <span style="color:#1C2B33;text-decoration:line-through;">${item.name} × ${item.qty}</span>
+          ${item.selectedOpts&&item.selectedOpts.length>0?`<div style="color:#5C7180;font-size:14px;">${item.selectedOpts.map(o=>o.chosen.map(c=>c.label).join('/')).join(' · ')}</div>`:''}
         </div>
-        <span style="color:#9ca3af;opacity:0.55;margin-right:6px;">${fmt(item.price*item.qty)}</span>
-        <button style="background:rgba(224,82,82,.35);border:none;border-radius:5px;color:#ff8585;width:20px;height:20px;font-size:11px;padding:0;flex-shrink:0;" onclick="cancelOrderItem('${item.uid||item.id}')" title="この注文を取消">✕</button>
+        <span style="color:#5C7180;opacity:0.55;margin-right:6px;">${fmt(item.price*item.qty)}</span>
+        <button style="background:rgba(198,40,40,.35);border:none;border-radius:5px;color:#C62828;width:20px;height:20px;font-size:14px;padding:0;flex-shrink:0;" onclick="cancelOrderItem('${item.uid||item.id}')" title="この注文を取消">✕</button>
       </div>`).join('')}
     </details>`:'';
 
@@ -766,24 +808,24 @@ function viewOrder(){
     </div>
     <div class="order-panel">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-        <span style="color:#e8eaf0;font-weight:800;font-size:17px;">${t.name}</span>
-        ${badge(t.status, SC[t.status]||'#6b7280')}
+        <span style="color:#1C2B33;font-weight:800;font-size:17px;">${t.name}</span>
+        ${badge(t.status, SC[t.status]||'#5C7180')}
       </div>
       <div style="display:flex;gap:6px;margin-bottom:12px;">
-        <button class="btn-ghost" onclick="openMoveTablePicker()" style="flex:1;padding:7px 0;font-size:12px;">↪️ 卓移動</button>
-        <button class="btn-ghost" onclick="openMergeTablePicker()" style="flex:1;padding:7px 0;font-size:12px;">🔗 卓結合</button>
+        <button class="btn-ghost" onclick="openMoveTablePicker()" style="flex:1;padding:7px 0;font-size:14px;">↪️ 卓移動</button>
+        <button class="btn-ghost" onclick="openMergeTablePicker()" style="flex:1;padding:7px 0;font-size:14px;">🔗 卓結合</button>
       </div>
       ${customerChip(t)}
       <div class="order-list">
-        ${pending.length>0?'<div style="color:#f5a623;font-size:11px;font-weight:700;margin-bottom:6px;">── 未提供 ──</div>':''}
+        ${pending.length>0?'<div style="color:#0073AD;font-size:14px;font-weight:700;margin-bottom:6px;">── 未提供 ──</div>':''}
         ${pendingRows}
         ${servedRows}
-        ${order.length===0?'<div style="color:#6b7280;text-align:center;padding-top:40px;font-size:14px;">メニューをタップして追加</div>':''}
+        ${order.length===0?'<div style="color:#5C7180;text-align:center;padding-top:40px;font-size:16px;">メニューをタップして追加</div>':''}
       </div>
-      <div style="border-top:1px solid #2e3250;padding-top:12px;margin-top:12px;">
-        <div style="display:flex;justify-content:space-between;color:#9ca3af;font-size:13px;margin-bottom:4px;"><span>小計</span><span>${fmt(sub)}</span></div>
-        <div style="display:flex;justify-content:space-between;color:#9ca3af;font-size:13px;margin-bottom:10px;"><span>消費税（10%）</span><span>${fmt(calcTax(sub))}</span></div>
-        <div style="display:flex;justify-content:space-between;color:#e8eaf0;font-weight:800;font-size:18px;margin-bottom:14px;"><span>合計</span><span style="color:#f5a623;">${fmt(calcTotal(sub))}</span></div>
+      <div style="border-top:1px solid #D9E6EF;padding-top:12px;margin-top:12px;">
+        <div style="display:flex;justify-content:space-between;color:#5C7180;font-size:14px;margin-bottom:4px;"><span>小計</span><span>${fmt(sub)}</span></div>
+        <div style="display:flex;justify-content:space-between;color:#5C7180;font-size:14px;margin-bottom:10px;"><span>消費税（10%）</span><span>${fmt(calcTax(sub))}</span></div>
+        <div style="display:flex;justify-content:space-between;color:#1C2B33;font-weight:800;font-size:18px;margin-bottom:14px;"><span>合計</span><span style="color:#0073AD;">${fmt(calcTotal(sub))}</span></div>
         ${btn('会計へ進む','success','goCheckout()','style="width:100%;padding:12px 0;font-size:16px;"',order.length===0)}
         ${btn('← 戻る','ghost','goBack()','style="width:100%;padding:10px 0;margin-top:8px;"')}
       </div>
@@ -819,18 +861,18 @@ function showOptionPopup(item, opts){
         const isSelected = o.type==='single' ? sel[gi]===ci : sel[gi].has(ci);
         const priceStr = c.price!==0?(c.price>0?'+':'')+c.price+'円':'';
         return `<button onclick="toggleOpt(${gi},${ci},'${o.type}')"
-          style="padding:8px 14px;border-radius:8px;border:2px solid ${isSelected?'#f5a623':'#2e3250'};
-          background:${isSelected?'rgba(245,166,35,.15)':'transparent'};
-          color:${isSelected?'#f5a623':'#e8eaf0'};font-size:14px;font-weight:${isSelected?700:400};
+          style="padding:8px 14px;border-radius:8px;border:2px solid ${isSelected?'#0073AD':'#D9E6EF'};
+          background:${isSelected?'rgba(0,115,173,.15)':'transparent'};
+          color:${isSelected?'#0073AD':'#1C2B33'};font-size:16px;font-weight:${isSelected?700:400};
           text-align:left;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:12px;">
           <span>${c.label}</span>
-          ${priceStr?`<span style="font-size:12px;color:${c.price>0?'#f5a623':c.price<0?'#4caf80':'#9ca3af'};">${priceStr}</span>`:''}
+          ${priceStr?`<span style="font-size:14px;color:${c.price>0?'#0073AD':c.price<0?'#1E7D46':'#5C7180'};">${priceStr}</span>`:''}
         </button>`;
       }).join('');
       return `<div style="margin-bottom:16px;">
-        <div style="color:#9ca3af;font-size:12px;margin-bottom:8px;display:flex;align-items:center;gap:8px;">
-          <span style="font-weight:700;color:#e8eaf0;">${o.name}</span>
-          <span style="font-size:11px;background:${o.type==='single'?'rgba(91,142,245,.2)':'rgba(155,127,232,.2)'};color:${o.type==='single'?'#5b8ef5':'#9b7fe8'};padding:2px 8px;border-radius:99px;">${o.type==='single'?'1つ選択':'複数選択可'}</span>
+        <div style="color:#5C7180;font-size:14px;margin-bottom:8px;display:flex;align-items:center;gap:8px;">
+          <span style="font-weight:700;color:#1C2B33;">${o.name}</span>
+          <span style="font-size:14px;background:${o.type==='single'?'rgba(0,114,176,.2)':'rgba(155,127,232,.2)'};color:${o.type==='single'?'#0072B0':'#6D4FC2'};padding:2px 8px;border-radius:99px;">${o.type==='single'?'1つ選択':'複数選択可'}</span>
         </div>
         <div style="display:flex;flex-direction:column;gap:6px;">${choices}</div>
       </div>`;
@@ -846,17 +888,17 @@ function showOptionPopup(item, opts){
 
     const el = document.getElementById('opt-popup-inner');
     if(el) el.innerHTML = `
-      <div style="font-weight:800;font-size:17px;color:#e8eaf0;margin-bottom:4px;">${item.name}</div>
-      <div style="color:#9ca3af;font-size:13px;margin-bottom:18px;">ベース価格: ${fmt(item.price)}</div>
+      <div style="font-weight:800;font-size:17px;color:#1C2B33;margin-bottom:4px;">${item.name}</div>
+      <div style="color:#5C7180;font-size:14px;margin-bottom:18px;">ベース価格: ${fmt(item.price)}</div>
       ${groups}
-      <div style="border-top:1px solid #2e3250;padding-top:14px;margin-top:4px;display:flex;justify-content:space-between;align-items:center;">
+      <div style="border-top:1px solid #D9E6EF;padding-top:14px;margin-top:4px;display:flex;justify-content:space-between;align-items:center;">
         <div>
-          <div style="color:#9ca3af;font-size:12px;">合計金額</div>
-          <div style="color:#f5a623;font-weight:900;font-size:22px;">${fmt(total)}${extra!==0?`<span style="font-size:13px;color:${extra>0?'#f5a623':'#4caf80'};margin-left:6px;">(${extra>0?'+':''}{${extra}}円)</span>`:''}</div>
+          <div style="color:#5C7180;font-size:14px;">合計金額</div>
+          <div style="color:#0073AD;font-weight:900;font-size:22px;">${fmt(total)}${extra!==0?`<span style="font-size:14px;color:${extra>0?'#0073AD':'#1E7D46'};margin-left:6px;">(${extra>0?'+':''}{${extra}}円)</span>`:''}</div>
         </div>
         <div style="display:flex;gap:8px;">
           <button class="btn-ghost" onclick="closeOptPopup()" style="padding:10px 20px;">キャンセル</button>
-          <button class="btn-success" onclick="confirmOpt()" style="padding:10px 24px;font-size:15px;">注文に追加</button>
+          <button class="btn-success" onclick="confirmOpt()" style="padding:10px 24px;font-size:16px;">注文に追加</button>
         </div>
       </div>`;
   }
@@ -865,7 +907,7 @@ function showOptionPopup(item, opts){
   const overlay = document.createElement('div');
   overlay.id='opt-popup-overlay';
   overlay.style.cssText='position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.7);z-index:9997;display:flex;align-items:center;justify-content:center;padding:24px;';
-  overlay.innerHTML=`<div style="background:#1a1d27;border:1px solid #2e3250;border-radius:16px;padding:24px;max-width:480px;width:100%;max-height:80vh;overflow-y:auto;box-shadow:0 8px 32px rgba(0,0,0,.5);" id="opt-popup-inner"></div>`;
+  overlay.innerHTML=`<div style="background:#F5F9FC;border:1px solid #D9E6EF;border-radius:16px;padding:24px;max-width:480px;width:100%;max-height:80vh;overflow-y:auto;box-shadow:0 8px 32px rgba(0,0,0,.5);" id="opt-popup-inner"></div>`;
   document.body.appendChild(overlay);
   buildPopup();
   window._rebuildOptPopup = buildPopup;
@@ -915,7 +957,7 @@ async function cancelOrderItemFor(tableId, itemUid){
   const target = order.find(o=>(o.uid?String(o.uid):String(o.id))===String(itemUid));
   if(!target) return;
   const label = target.name + (target.qty>1?` × ${target.qty}`:'') + (target.served?'（提供済み）':'');
-  confirm2(`「${label}」を取消しますか？<br><span style="font-size:12px;color:#9ca3af;">この操作は元に戻せません</span>`, async()=>{
+  confirm2(`「${label}」を取消しますか？<br><span style="font-size:14px;color:#5C7180;">この操作は元に戻せません</span>`, async()=>{
     const newOrder = order.filter(o=>(o.uid?String(o.uid):String(o.id))!==String(itemUid));
     await syncTable(tableId,{order_json:JSON.stringify(newOrder)});
     showToast(label+' を取消しました');
@@ -929,7 +971,7 @@ async function cancelOrderItem(itemUid){
   const target = order.find(o=>(o.uid?String(o.uid):String(o.id))===String(itemUid));
   if(!target) return;
   const label = target.name + (target.qty>1?` × ${target.qty}`:'') + (target.served?'（提供済み）':'');
-  confirm2(`「${label}」を取消しますか？<br><span style="font-size:12px;color:#9ca3af;">この操作は元に戻せません</span>`, async()=>{
+  confirm2(`「${label}」を取消しますか？<br><span style="font-size:14px;color:#5C7180;">この操作は元に戻せません</span>`, async()=>{
     const newOrder = order.filter(o=>(o.uid?String(o.uid):String(o.id))!==String(itemUid));
     await syncTable(STATE.selId,{order_json:JSON.stringify(newOrder)});
     showToast(label+' を取消しました');
@@ -973,17 +1015,17 @@ function showTablePicker({title, subtitle, candidates, onPick}){
     const order = JSON.parse(t.order_json||'[]');
     const sub = calcSub(order);
     return `<button onclick="this.closest('div[style*=fixed]').remove();window._tablePickerPick('${t.id}')"
-      style="width:100%;text-align:left;padding:12px 14px;margin-bottom:8px;background:#22263a;border:1px solid #2e3250;border-radius:10px;color:#e8eaf0;cursor:pointer;display:flex;justify-content:space-between;align-items:center;">
+      style="width:100%;text-align:left;padding:12px 14px;margin-bottom:8px;background:#E3F2FB;border:1px solid #D9E6EF;border-radius:10px;color:#1C2B33;cursor:pointer;display:flex;justify-content:space-between;align-items:center;">
       <span style="font-weight:700;">${t.name}</span>
-      <span style="color:#9ca3af;font-size:12px;">${t.status}${order.length>0?' ・ '+fmt(sub):''}</span>
+      <span style="color:#5C7180;font-size:14px;">${t.status}${order.length>0?' ・ '+fmt(sub):''}</span>
     </button>`;
   }).join('');
   overlay.innerHTML = `
-    <div style="background:#1a1d27;border:1px solid #2e3250;border-radius:16px;padding:24px;max-width:400px;width:100%;max-height:70vh;overflow-y:auto;box-shadow:0 8px 32px rgba(0,0,0,.5);">
-      <div style="color:#e8eaf0;font-weight:700;font-size:16px;margin-bottom:6px;">${title}</div>
-      <div style="color:#6b7280;font-size:12px;margin-bottom:16px;">${subtitle}</div>
+    <div style="background:#F5F9FC;border:1px solid #D9E6EF;border-radius:16px;padding:24px;max-width:400px;width:100%;max-height:70vh;overflow-y:auto;box-shadow:0 8px 32px rgba(0,0,0,.5);">
+      <div style="color:#1C2B33;font-weight:700;font-size:16px;margin-bottom:6px;">${title}</div>
+      <div style="color:#5C7180;font-size:14px;margin-bottom:16px;">${subtitle}</div>
       ${rows}
-      <button onclick="this.closest('div[style*=fixed]').remove()" style="width:100%;padding:10px 0;margin-top:6px;background:#22263a;border:1px solid #2e3250;border-radius:8px;color:#9ca3af;font-weight:700;">キャンセル</button>
+      <button onclick="this.closest('div[style*=fixed]').remove()" style="width:100%;padding:10px 0;margin-top:6px;background:#E3F2FB;border:1px solid #D9E6EF;border-radius:8px;color:#5C7180;font-weight:700;">キャンセル</button>
     </div>`;
   document.body.appendChild(overlay);
   overlay.onclick = e=>{ if(e.target===overlay) overlay.remove(); };
@@ -1008,7 +1050,7 @@ async function doMergeTable(intoId, fromId){
   const into = STATE.tables.find(t=>t.id===intoId);
   const from = STATE.tables.find(t=>t.id===fromId);
   if(!into || !from) return;
-  confirm2(`「${from.name}」の注文を「${into.name}」に結合しますか？<br><span style="font-size:12px;color:#9ca3af;">「${from.name}」は空席に戻ります</span>`, async()=>{
+  confirm2(`「${from.name}」の注文を「${into.name}」に結合しますか？<br><span style="font-size:14px;color:#5C7180;">「${from.name}」は空席に戻ります</span>`, async()=>{
     const intoOrder = JSON.parse(into.order_json||'[]');
     const fromOrder = JSON.parse(from.order_json||'[]');
     const mergedOrder = [...intoOrder, ...fromOrder];
@@ -1074,20 +1116,20 @@ function viewCheckout(){
   const recv2=Number(STATE.checkoutReceived)||0; const canPay = method!=='現金'||(recv2>0&&(recv2-total)>=0);
 
   const orderRows = order.map(item=>`
-    <div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid #2e3250;font-size:14px;">
-      <span style="color:#e8eaf0;">${item.name} × ${item.qty}</span>
-      <span style="color:#9ca3af;">${fmt(item.price*item.qty)}</span>
+    <div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid #D9E6EF;font-size:16px;">
+      <span style="color:#1C2B33;">${item.name} × ${item.qty}</span>
+      <span style="color:#5C7180;">${fmt(item.price*item.qty)}</span>
     </div>`).join('');
 
   const methodBtns = ['現金','カード','QRコード'].map(m=>`
-    <button onclick="setMethod('${m}')" style="flex:1;padding:10px 0;border-radius:8px;border:2px solid ${method===m?'#f5a623':'#2e3250'};background:${method===m?'rgba(245,166,35,.13)':'transparent'};color:${method===m?'#f5a623':'#9ca3af'};font-weight:700;font-size:14px;">${m}</button>`).join('');
+    <button onclick="setMethod('${m}')" style="flex:1;padding:10px 0;border-radius:8px;border:2px solid ${method===m?'#0073AD':'#D9E6EF'};background:${method===m?'rgba(0,115,173,.13)':'transparent'};color:${method===m?'#0073AD':'#5C7180'};font-weight:700;font-size:16px;">${m}</button>`).join('');
 
   const cashSection = method==='現金'?`
     <input type="text" inputmode="numeric" pattern="[0-9]*" id="recv-input" value="${STATE.checkoutReceived}" oninput="setReceived(this.value)" placeholder="受取金額" style="margin-bottom:8px;font-size:16px;">
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
-      ${[1000,2000,5000,10000].map(v=>`<button class="btn-ghost" onclick="setReceived(${v})" style="padding:6px 12px;font-size:13px;">${fmt(v)}</button>`).join('')}
+      ${[1000,2000,5000,10000].map(v=>`<button class="btn-ghost" onclick="setReceived(${v})" style="padding:6px 12px;font-size:14px;">${fmt(v)}</button>`).join('')}
     </div>
-    ${recv>0?`<div style="margin-top:8px;font-weight:800;font-size:20px;color:${change>=0?'#4caf80':'#e05252'};">${change>=0?'おつり: '+fmt(change):'金額が不足しています'}</div>`:''}
+    ${recv>0?`<div style="margin-top:8px;font-weight:800;font-size:20px;color:${change>=0?'#1E7D46':'#C62828'};">${change>=0?'おつり: '+fmt(change):'金額が不足しています'}</div>`:''}
   `:'';
 
   return `
@@ -1096,30 +1138,30 @@ function viewCheckout(){
     <div class="card" style="margin-bottom:16px;">
       ${orderRows}
       <div style="margin-top:14px;">
-        <div style="display:flex;justify-content:space-between;color:#9ca3af;font-size:13px;margin-bottom:4px;"><span>小計</span><span>${fmt(sub)}</span></div>
-        <div style="display:flex;justify-content:space-between;color:#9ca3af;font-size:13px;margin-bottom:10px;"><span>消費税（10%）</span><span>${fmt(tax)}</span></div>
-        <div style="display:flex;justify-content:space-between;color:#f5a623;font-weight:800;font-size:22px;"><span>合計</span><span>${fmt(total)}</span></div>
+        <div style="display:flex;justify-content:space-between;color:#5C7180;font-size:14px;margin-bottom:4px;"><span>小計</span><span>${fmt(sub)}</span></div>
+        <div style="display:flex;justify-content:space-between;color:#5C7180;font-size:14px;margin-bottom:10px;"><span>消費税（10%）</span><span>${fmt(tax)}</span></div>
+        <div style="display:flex;justify-content:space-between;color:#0073AD;font-weight:800;font-size:22px;"><span>合計</span><span>${fmt(total)}</span></div>
       </div>
     </div>
-    ${custReady()?`<div class="card" style="margin-bottom:16px;"><div style="color:#9ca3af;font-size:13px;margin-bottom:8px;">お客様(任意)</div>${customerChip(t,true)}</div>`:''}
+    ${custReady()?`<div class="card" style="margin-bottom:16px;"><div style="color:#5C7180;font-size:14px;margin-bottom:8px;">お客様(任意)</div>${customerChip(t,true)}</div>`:''}
     <div class="card" style="margin-bottom:16px;">
-      <div style="color:#9ca3af;font-size:13px;margin-bottom:8px;">客数</div>
+      <div style="color:#5C7180;font-size:14px;margin-bottom:8px;">客数</div>
       <div style="display:flex;gap:8px;align-items:center;">
         <input type="text" inputmode="numeric" pattern="[0-9]*" id="guests-input" value="${STATE.checkoutGuests}" oninput="setGuests(this.value)" placeholder="人数" style="width:100px;">
-        <span style="color:#9ca3af;font-size:13px;">人</span>
+        <span style="color:#5C7180;font-size:14px;">人</span>
         <div style="display:flex;gap:6px;margin-left:8px;">
-          ${[1,2,3,4,5,6].map(n=>`<button class="btn-ghost" onclick="setGuests(${n})" style="padding:6px 12px;font-size:13px;">${n}</button>`).join('')}
+          ${[1,2,3,4,5,6].map(n=>`<button class="btn-ghost" onclick="setGuests(${n})" style="padding:6px 12px;font-size:14px;">${n}</button>`).join('')}
         </div>
       </div>
     </div>
     <div class="card" style="margin-bottom:16px;">
-      <div style="color:#9ca3af;font-size:13px;margin-bottom:10px;">支払い方法</div>
+      <div style="color:#5C7180;font-size:14px;margin-bottom:10px;">支払い方法</div>
       <div style="display:flex;gap:10px;margin-bottom:16px;">${methodBtns}</div>
       ${cashSection}
     </div>
     <div class="card" style="margin-bottom:16px;">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-        <div style="color:#e8eaf0;font-weight:700;font-size:15px;">🖨 領収書印刷（Epson TM Print）</div>
+        <div style="color:#1C2B33;font-weight:700;font-size:16px;">🖨 領収書印刷（Epson TM Print）</div>
         <div style="display:flex;gap:8px;align-items:center;">${splitSelect('sp-co')}<button class="btn-info" onclick="doPrint()" style="padding:10px 18px;" ${!canPay?'disabled':''}>印刷</button></div>
       </div>
       <div id="print-status"></div>
@@ -1192,13 +1234,13 @@ async function doPrint(){
       body: xml,
     });
     if(res.ok){
-      if(el) el.innerHTML='<div style="color:#4caf80;font-size:12px;padding:8px 12px;background:rgba(76,175,128,.1);border-radius:8px;">✅ 印刷しました</div>';
+      if(el) el.innerHTML='<div style="color:#1E7D46;font-size:14px;padding:8px 12px;background:rgba(30,125,70,.1);border-radius:8px;">✅ 印刷しました</div>';
     } else {
-      if(el) el.innerHTML=`<div style="color:#e05252;font-size:12px;padding:8px 12px;background:rgba(224,82,82,.1);border-radius:8px;">❌ 印刷失敗: HTTP ${res.status}</div>`;
+      if(el) el.innerHTML=`<div style="color:#C62828;font-size:14px;padding:8px 12px;background:rgba(198,40,40,.1);border-radius:8px;">❌ 印刷失敗: HTTP ${res.status}</div>`;
     }
   }catch(e){
     const hint = (location.protocol==='https:') ? '（お店のWi-Fi内で操作してください）' : '';
-    if(el) el.innerHTML=`<div style="color:#e05252;font-size:12px;padding:8px 12px;background:rgba(224,82,82,.1);border-radius:8px;">❌ ${e.message}${hint}</div>`;
+    if(el) el.innerHTML=`<div style="color:#C62828;font-size:14px;padding:8px 12px;background:rgba(198,40,40,.1);border-radius:8px;">❌ ${e.message}${hint}</div>`;
   }
 }
 
@@ -1232,9 +1274,9 @@ async function sendReceiptGroups(groups,statusFn){
 }
 function splitStatus(ok,m){
   const el=document.getElementById('print-status');
-  if(el) el.innerHTML=`<div style="color:${ok?'#4caf80':'#e05252'};font-size:12px;padding:8px 12px;background:${ok?'rgba(76,175,128,.1)':'rgba(224,82,82,.1)'};border-radius:8px;margin-bottom:6px;">${m}</div>`;
+  if(el) el.innerHTML=`<div style="color:${ok?'#1E7D46':'#C62828'};font-size:14px;padding:8px 12px;background:${ok?'rgba(30,125,70,.1)':'rgba(198,40,40,.1)'};border-radius:8px;margin-bottom:6px;">${m}</div>`;
 }
-function splitSelect(id){ return `<select id="${id}" title="分割人数" style="padding:6px 6px;border-radius:8px;background:#1e2135;color:#e8eaf0;border:1px solid #2e3250;font-size:12px;">${Array.from({length:10},(_,i)=>`<option value="${i+1}">${i+1===1?'分割なし':(i+1)+'人で割る'}</option>`).join('')}</select>`; }
+function splitSelect(id){ return `<select id="${id}" title="分割人数" style="padding:6px 6px;border-radius:8px;background:#E3F2FB;color:#1C2B33;border:1px solid #D9E6EF;font-size:14px;">${Array.from({length:10},(_,i)=>`<option value="${i+1}">${i+1===1?'分割なし':(i+1)+'人で割る'}</option>`).join('')}</select>`; }
 async function reprintSale(id){
   const x=STATE.sales.find(v=>String(v.id)===String(id));
   if(!x) return;
@@ -1254,13 +1296,13 @@ async function reprintSale(id){
   const escXml=t=>String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
   const body='<text font="font_b"/>'+lines.map(l=>`<text lang="ja">${escXml(l)}&#10;</text>`).join('')+'<cut type="feed"/>';
   const xml=`<?xml version="1.0" encoding="utf-8"?><s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"><s:Body><epos-print xmlns="http://www.epson-pos.com/schemas/2011/03/epos-print">${body}</epos-print></s:Body></s:Envelope>`;
-  const box=(c,bg,m)=>{ if(el) el.innerHTML=`<div style="color:${c};font-size:12px;padding:8px 12px;background:${bg};border-radius:8px;margin-bottom:6px;">${m}</div>`; };
+  const box=(c,bg,m)=>{ if(el) el.innerHTML=`<div style="color:${c};font-size:14px;padding:8px 12px;background:${bg};border-radius:8px;margin-bottom:6px;">${m}</div>`; };
   try{
     const res=await fetch(printerUrl('/printer/'),{method:'POST',headers:{'Content-Type':'text/xml; charset=utf-8','SOAPAction':'""'},body:xml});
-    if(res.ok) box('#4caf80','rgba(76,175,128,.1)','✅ 再印字しました（'+esc2(x.table_name||'')+' '+fmt(x.total)+'）');
-    else box('#e05252','rgba(224,82,82,.1)','❌ 印刷失敗: HTTP '+res.status);
+    if(res.ok) box('#1E7D46','rgba(30,125,70,.1)','✅ 再印字しました（'+esc2(x.table_name||'')+' '+fmt(x.total)+'）');
+    else box('#C62828','rgba(198,40,40,.1)','❌ 印刷失敗: HTTP '+res.status);
   }catch(e){
-    box('#e05252','rgba(224,82,82,.1)','❌ '+esc2(e.message)+((location.protocol==='https:')?'（お店のWi-Fi内で操作してください）':''));
+    box('#C62828','rgba(198,40,40,.1)','❌ '+esc2(e.message)+((location.protocol==='https:')?'（お店のWi-Fi内で操作してください）':''));
   }
 }
 
@@ -1293,34 +1335,34 @@ async function doComplete(){
 // ═══════════════════════════════════════════
 function viewOrderList(){
   const active = STATE.tables.filter(t=>t.status!=='空席'&&JSON.parse(t.order_json||'[]').length>0);
-  if(!active.length) return '<div><h2>注文一覧</h2><div class="card"><div style="color:#6b7280;text-align:center;padding:32px 0;">現在注文はありません</div></div></div>';
+  if(!active.length) return '<div><h2>注文一覧</h2><div class="card"><div style="color:#5C7180;text-align:center;padding:32px 0;">現在注文はありません</div></div></div>';
   const cards = active.map(t=>{
     const order=JSON.parse(t.order_json||'[]');
     const pending=order.filter(o=>!o.served);
     const served=order.filter(o=>o.served);
-    const borderColor=pending.length>0?'rgba(245,166,35,.3)':'rgba(76,175,128,.3)';
+    const borderColor=pending.length>0?'rgba(0,115,173,.3)':'rgba(30,125,70,.3)';
     const pendingRows=pending.map(item=>`
-      <div style="display:flex;justify-content:space-between;align-items:center;padding:7px 0;border-bottom:1px solid #2e3250;">
-        <div style="flex:1;"><span style="color:#e8eaf0;font-weight:600;font-size:14px;">${item.name}</span><span style="color:#9ca3af;font-size:12px;margin-left:8px;">× ${item.qty}</span>${item.selectedOpts&&item.selectedOpts.length>0?`<div style="color:#f5a623;font-size:11px;margin-top:2px;">${item.selectedOpts.map(o=>o.chosen.map(c=>c.label).join('/')).join(' · ')}</div>`:''}</div>
+      <div style="display:flex;justify-content:space-between;align-items:center;padding:7px 0;border-bottom:1px solid #D9E6EF;">
+        <div style="flex:1;"><span style="color:#1C2B33;font-weight:600;font-size:16px;">${item.name}</span><span style="color:#5C7180;font-size:14px;margin-left:8px;">× ${item.qty}</span>${item.selectedOpts&&item.selectedOpts.length>0?`<div style="color:#0073AD;font-size:14px;margin-top:2px;">${item.selectedOpts.map(o=>o.chosen.map(c=>c.label).join('/')).join(' · ')}</div>`:''}</div>
         <div style="display:flex;gap:6px;align-items:center;flex-shrink:0;">
-          <button onclick="markServed('${t.id}','${item.uid||item.id}')" style="background:rgba(76,175,128,.2);border:1px solid rgba(76,175,128,.3);border-radius:7px;color:#4caf80;padding:5px 14px;font-weight:700;font-size:13px;">✓ 提供済み</button>
-          <button onclick="cancelOrderItemFor('${t.id}','${item.uid||item.id}')" style="background:rgba(224,82,82,.2);border:1px solid rgba(224,82,82,.3);border-radius:7px;color:#ff8585;padding:5px 10px;font-weight:700;font-size:13px;" title="取消">✕</button>
+          <button onclick="markServed('${t.id}','${item.uid||item.id}')" style="background:rgba(30,125,70,.2);border:1px solid rgba(30,125,70,.3);border-radius:7px;color:#1E7D46;padding:5px 14px;font-weight:700;font-size:14px;">✓ 提供済み</button>
+          <button onclick="cancelOrderItemFor('${t.id}','${item.uid||item.id}')" style="background:rgba(198,40,40,.2);border:1px solid rgba(198,40,40,.3);border-radius:7px;color:#C62828;padding:5px 10px;font-weight:700;font-size:14px;" title="取消">✕</button>
         </div>
       </div>`).join('');
-    const servedDetails=served.length>0?`<details style="margin-top:8px;" open><summary style="color:#9ca3af;font-size:12px;">提供済み ${served.length}品</summary>${served.map(i=>`<div style="display:flex;justify-content:space-between;align-items:center;padding:3px 0;"><span style="font-size:13px;opacity:.55;color:#e8eaf0;text-decoration:line-through;">${i.name} × ${i.qty}</span><button onclick="cancelOrderItemFor('${t.id}','${i.uid||i.id}')" style="background:rgba(224,82,82,.2);border:none;border-radius:5px;color:#ff8585;width:20px;height:20px;font-size:11px;padding:0;flex-shrink:0;" title="取消">✕</button></div>`).join('')}</details>`:'';
+    const servedDetails=served.length>0?`<details style="margin-top:8px;" open><summary style="color:#5C7180;font-size:14px;">提供済み ${served.length}品</summary>${served.map(i=>`<div style="display:flex;justify-content:space-between;align-items:center;padding:3px 0;"><span style="font-size:14px;opacity:.55;color:#1C2B33;text-decoration:line-through;">${i.name} × ${i.qty}</span><button onclick="cancelOrderItemFor('${t.id}','${i.uid||i.id}')" style="background:rgba(198,40,40,.2);border:none;border-radius:5px;color:#C62828;width:20px;height:20px;font-size:14px;padding:0;flex-shrink:0;" title="取消">✕</button></div>`).join('')}</details>`:'';
     return `<div class="card" style="border:1px solid ${borderColor};">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
         <div style="display:flex;align-items:center;gap:8px;">
-          <span style="color:#e8eaf0;font-weight:800;font-size:16px;">${t.name}</span>
-          ${badge(t.status,SC[t.status]||'#6b7280')}
+          <span style="color:#1C2B33;font-weight:800;font-size:16px;">${t.name}</span>
+          ${badge(t.status,SC[t.status]||'#5C7180')}
         </div>
         <div style="display:flex;gap:6px;">
-          ${pending.length>0?badge('未提供 '+pending.length,'#f5a623'):''}
-          ${served.length>0?badge('提供済 '+served.length,'#4caf80'):''}
+          ${pending.length>0?badge('未提供 '+pending.length,'#0073AD'):''}
+          ${served.length>0?badge('提供済 '+served.length,'#1E7D46'):''}
         </div>
       </div>
       ${pendingRows}${servedDetails}
-      <button class="btn-ghost" onclick="goToTable('${t.id}')" style="width:100%;padding:8px 0;font-size:13px;margin-top:10px;">→ 注文画面を開く</button>
+      <button class="btn-ghost" onclick="goToTable('${t.id}')" style="width:100%;padding:8px 0;font-size:14px;margin-top:10px;">→ 注文画面を開く</button>
     </div>`;
   }).join('');
   return `<div><h2>注文一覧</h2><div class="grid-auto">${cards}</div></div>`;
@@ -1340,20 +1382,20 @@ function receiptsHTML(limited){
     const rowsH=list.map(x=>{
       const its=JSON.parse(x.items_json||'[]');
       const tm=new Date(x.created_at).toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit'});
-      return `<div style="padding:10px 0;border-bottom:1px solid #2e3250;">
+      return `<div style="padding:10px 0;border-bottom:1px solid #D9E6EF;">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
-          <div><span style="font-weight:700;">${tm}</span> <span style="color:#9ca3af;font-size:12px;">${esc2(x.table_name||'')} ・ ${esc2(x.method||'')}${x.guests?` ・ ${x.guests}人`:''}</span></div>
-          <div style="display:flex;align-items:center;gap:10px;"><span style="color:#f5a623;font-weight:800;">${fmt(x.total)}</span>
-          ${STATE.viewOnly?'':`${splitSelect('sp'+x.id)}<button class="btn-info" onclick="reprintSale('${x.id}')" style="padding:6px 12px;font-size:12px;">🖨 再印字</button>`}</div>
+          <div><span style="font-weight:700;">${tm}</span> <span style="color:#5C7180;font-size:14px;">${esc2(x.table_name||'')} ・ ${esc2(x.method||'')}${x.guests?` ・ ${x.guests}人`:''}</span></div>
+          <div style="display:flex;align-items:center;gap:10px;"><span style="color:#0073AD;font-weight:800;">${fmt(x.total)}</span>
+          ${STATE.viewOnly?'':`${splitSelect('sp'+x.id)}<button class="btn-info" onclick="reprintSale('${x.id}')" style="padding:6px 12px;font-size:14px;">🖨 再印字</button>`}</div>
         </div>
-        <div style="color:#6b7280;font-size:11px;margin-top:4px;">${its.map(i=>esc2(i.name)+'×'+i.qty).join('、')}</div>
+        <div style="color:#5C7180;font-size:14px;margin-top:4px;">${its.map(i=>esc2(i.name)+'×'+i.qty).join('、')}</div>
       </div>`;}).join('');
   return `<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:8px;flex-wrap:wrap;">
       <div style="font-weight:700;">会計履歴（営業日）</div>
-      <select onchange="STATE.rcptDate=this.value;render()" style="padding:6px 10px;border-radius:8px;background:#1e2135;color:#e8eaf0;border:1px solid #2e3250;">${opts}</select></div>
-      <div style="color:#6b7280;font-size:11px;margin-bottom:6px;">直近500件が対象です。${limited?'（直近2営業日）':''}再印字の領収書には「再発行」と印字されます。</div>
+      <select onchange="STATE.rcptDate=this.value;render()" style="padding:6px 10px;border-radius:8px;background:#E3F2FB;color:#1C2B33;border:1px solid #D9E6EF;">${opts}</select></div>
+      <div style="color:#5C7180;font-size:14px;margin-bottom:6px;">直近500件が対象です。${limited?'（直近2営業日）':''}再印字の領収書には「再発行」と印字されます。</div>
       <div id="print-status"></div>
-      ${list.length?rowsH:'<div style="color:#6b7280;font-size:13px;">データなし</div>'}</div>`;
+      ${list.length?rowsH:'<div style="color:#5C7180;font-size:14px;">データなし</div>'}</div>`;
 }
 function viewReceipts(){ return `<div><h2>会計履歴（領収書の再印字）</h2>${receiptsHTML(true)}</div>`; }
 
@@ -1389,45 +1431,47 @@ function viewSales(){
   const monthGuests=monthlyMap[today.slice(0,7)]?.guests||0;
   const avgPerGuest=monthGuests>0?Math.round(monthTotal/monthGuests):0;
 
-  function hbar(label,value,maxVal,sub,color='#f5a623',lw=90){
+  function hbar(label,value,maxVal,sub,color='#0073AD',lw=90){
     const pct=maxVal>0?(value/maxVal)*100:0;
     const showInside = pct > 45; // バー内に金額を収められる十分な幅があるか(スマホは棒が短いので余裕を持たせる。足りなければ棒の右側に表示)
     return `<div style="display:flex;align-items:center;gap:10px;margin-bottom:6px;">
-      <span style="color:#9ca3af;font-size:12px;width:${lw}px;flex-shrink:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${label}</span>
-      <div style="flex:1;background:#22263a;border-radius:6px;height:22px;overflow:hidden;position:relative;">
+      <span style="color:#5C7180;font-size:14px;width:${lw}px;flex-shrink:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${label}</span>
+      <div style="flex:1;background:#E3F2FB;border-radius:6px;height:22px;overflow:hidden;position:relative;">
         <div style="width:${pct}%;background:linear-gradient(90deg,${color},${color}99);height:100%;border-radius:6px;display:flex;align-items:center;padding-left:${pct>15?8:0}px;min-width:${value>0?4:0}px;">
-          ${showInside?`<span style="color:#0f1117;font-size:11px;font-weight:700;white-space:nowrap;">${fmt(value)}</span>`:''}
+          ${showInside?`<span style="color:#FFFFFF;font-size:14px;font-weight:700;white-space:nowrap;">${fmt(value)}</span>`:''}
         </div>
-        ${(!showInside&&value>0)?`<span style="position:absolute;left:calc(${pct}% + 8px);top:50%;transform:translateY(-50%);color:#e8eaf0;font-size:11px;font-weight:700;white-space:nowrap;">${fmt(value)}</span>`:''}
+        ${(!showInside&&value>0)?`<span style="position:absolute;left:calc(${pct}% + 8px);top:50%;transform:translateY(-50%);color:#1C2B33;font-size:14px;font-weight:700;white-space:nowrap;">${fmt(value)}</span>`:''}
       </div>
-      <span style="color:#9ca3af;font-size:11px;width:46px;text-align:right;flex-shrink:0;">${sub}</span>
+      <span style="color:#5C7180;font-size:14px;width:46px;text-align:right;flex-shrink:0;">${sub}</span>
     </div>`;
   }
 
   const kpis = [
-    {label:'本日の売上',value:fmt(todayTotal),color:'#f5a623'},
-    {label:'今月の売上',value:fmt(monthTotal),color:'#5b8ef5'},
-    {label:'今月の客数',value:monthGuests>0?monthGuests+'人':'—',color:'#4caf80'},
-    {label:'客単価',value:monthGuests>0?fmt(avgPerGuest):'—',color:'#9b7fe8'},
-  ].map(c=>`<div class="card"><div style="color:#9ca3af;font-size:12px;margin-bottom:6px;">${c.label}</div><div style="color:${c.color};font-weight:800;font-size:22px;">${c.value}</div></div>`).join('');
+    {label:'本日の売上',value:fmt(todayTotal),color:'#0073AD'},
+    {label:'今月の売上',value:fmt(monthTotal),color:'#0072B0'},
+    {label:'今月の客数',value:monthGuests>0?monthGuests+'人':'—',color:'#1E7D46'},
+    {label:'客単価',value:monthGuests>0?fmt(avgPerGuest):'—',color:'#6D4FC2'},
+  ].map(c=>`<div class="card"><div style="color:#5C7180;font-size:14px;margin-bottom:6px;">${c.label}</div><div style="color:${c.color};font-weight:800;font-size:28px;font-variant-numeric:tabular-nums;">${c.value}</div></div>`).join('');
 
   const TABS=[['daily','📅 日次'],['monthly','📆 月次'],['hourly','🕐 時間帯'],['items','🍽 商品別'],['receipts','🧾 会計履歴']];
-  const tabBtns=TABS.map(([k,l])=>`<button onclick="STATE.salesTab='${k}';render()" style="padding:8px 16px;border-radius:8px;border:1px solid ${tab===k?'#f5a623':'#2e3250'};background:${tab===k?'rgba(245,166,35,.13)':'transparent'};color:${tab===k?'#f5a623':'#9ca3af'};font-weight:600;font-size:13px;">${l}</button>`).join('');
+  const tabBtns=TABS.map(([k,l])=>`<button onclick="STATE.salesTab='${k}';render()" style="padding:8px 16px;border-radius:8px;border:1px solid ${tab===k?'#0073AD':'#D9E6EF'};background:${tab===k?'rgba(0,115,173,.13)':'transparent'};color:${tab===k?'#0073AD':'#5C7180'};font-weight:600;font-size:14px;">${l}</button>`).join('');
 
   let content='';
   if(tab==='daily'){
     const rows=Object.entries(dailyMap).sort((a,b)=>b[0].localeCompare(a[0]));
     const max=Math.max(...rows.map(r=>r[1].total),1);
-    const bars=rows.slice(0,14).map(([k,v])=>hbar(dateBadgeHtml(k),v.total,max,`${v.count}件`,'#f5a623',140)).join('');
-    const detail=rows.map(([k,v])=>`<div style="padding:10px 0;border-bottom:1px solid #2e3250;">
-      <div style="display:flex;justify-content:space-between;margin-bottom:6px;"><span style="font-weight:700;">${dateBadgeHtml(k)}</span><span style="color:#f5a623;font-weight:800;font-size:17px;">${fmt(v.total)}</span></div>
-      <div style="display:flex;gap:16px;font-size:12px;flex-wrap:wrap;"><span style="color:#9ca3af;">${v.count}件</span>${v.guests>0?`<span style="color:#4caf80;">${v.guests}人</span><span style="color:#9b7fe8;">客単価 ${fmt(Math.round(v.total/v.guests))}</span>`:''}${v.cash>0?`<span style="color:#4caf80;">現金 ${fmt(v.cash)}</span>`:''}${v.card>0?`<span style="color:#5b8ef5;">カード ${fmt(v.card)}</span>`:''}${v.qr>0?`<span style="color:#9b7fe8;">QR ${fmt(v.qr)}</span>`:''}</div>
-    </div>`).join('');
+    const bars=rows.slice(0,14).map(([k,v])=>hbar(dateBadgeHtml(k),v.total,max,`${v.count}件`,'#0073AD',140)).join('');
+    const detail=rows.map(([k,v])=>{const sp=k in STATE.specialDays;return `<div style="padding:10px 0;border-bottom:1px solid #D9E6EF;">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;"><span style="font-weight:700;">${dateBadgeHtml(k)}${sp?` <span style="background:#FDF3DC;color:#8A5A00;font-size:14px;font-weight:700;border-radius:99px;padding:2px 10px;">⭐特別日${STATE.specialDays[k]?'('+esc2(STATE.specialDays[k])+')':''}</span>`:''}</span><span style="display:flex;align-items:center;gap:10px;"><span style="color:#0073AD;font-weight:800;font-size:17px;">${fmt(v.total)}</span><button class="btn-ghost" onclick="toggleSpecialDay('${k}')" style="padding:6px 12px;font-size:14px;">${sp?'特別日を解除':'特別日にする'}</button></span></div>
+      <div style="display:flex;gap:16px;font-size:14px;flex-wrap:wrap;"><span style="color:#5C7180;">${v.count}件</span>${v.guests>0?`<span style="color:#1E7D46;">${v.guests}人</span><span style="color:#6D4FC2;">客単価 ${fmt(Math.round(v.total/v.guests))}</span>`:''}${v.cash>0?`<span style="color:#1E7D46;">現金 ${fmt(v.cash)}</span>`:''}${v.card>0?`<span style="color:#0072B0;">カード ${fmt(v.card)}</span>`:''}${v.qr>0?`<span style="color:#6D4FC2;">QR ${fmt(v.qr)}</span>`:''}</div>
+    </div>`;}).join('');
 
-    // 曜日別・祝日/祝前日別の平均売上
+    // 曜日別・祝日/祝前日別の平均売上(特別日は除外)
     const dowStats=Array.from({length:7},()=>({total:0,count:0}));
     let holStats={total:0,count:0}, holEveStats={total:0,count:0};
+    let spExcluded=0;
     rows.forEach(([k,v])=>{
+      if(k in STATE.specialDays){ spExcluded++; return; }
       const dow=new Date(k+'T00:00:00').getDay();
       dowStats[dow].total+=v.total; dowStats[dow].count++;
       const hName=jpHolidayName(k);
@@ -1436,9 +1480,9 @@ function viewSales(){
     });
     const dowOrder=[1,2,3,4,5,6,0]; // 月〜日の順で表示
     const avgEntries=[
-      ...dowOrder.map(d=>({label:DOW_LABELS[d]+'曜日',stat:dowStats[d],color:d===0?'#e05252':d===6?'#5b8ef5':'#f5a623'})),
-      {label:'祝日',stat:holStats,color:'#e05252'},
-      {label:'祝前日',stat:holEveStats,color:'#f5a623'},
+      ...dowOrder.map(d=>({label:DOW_LABELS[d]+'曜日',stat:dowStats[d],color:d===0?'#C62828':d===6?'#0072B0':'#0073AD'})),
+      {label:'祝日',stat:holStats,color:'#C62828'},
+      {label:'祝前日',stat:holEveStats,color:'#0073AD'},
     ];
     const avgMax=Math.max(...avgEntries.map(e=>e.stat.count>0?e.stat.total/e.stat.count:0),1);
     const avgBars=avgEntries.map(e=>{
@@ -1446,17 +1490,19 @@ function viewSales(){
       return hbar(e.label, avg, avgMax, e.stat.count>0?`${e.stat.count}日分`:'データなし', e.color, 70);
     }).join('');
 
-    content=`<div class="card" style="margin-bottom:16px;"><div style="font-weight:700;margin-bottom:16px;">日次売上グラフ（直近14日）</div>${rows.length?bars:'<div style="color:#6b7280;font-size:13px;">データなし</div>'}</div>
-    <div class="card" style="margin-bottom:16px;"><div style="font-weight:700;margin-bottom:4px;">曜日別の平均売上</div><div style="color:#6b7280;font-size:11px;margin-bottom:14px;">祝日・祝前日は曜日に関わらず別集計(該当日は曜日の集計にも重複して含まれます)</div>${rows.length?avgBars:'<div style="color:#6b7280;font-size:13px;">データなし</div>'}</div>
-    <div class="card"><div style="font-weight:700;margin-bottom:14px;">日別明細</div>${rows.length?detail:'<div style="color:#6b7280;font-size:13px;">データなし</div>'}</div>`;
+    content=`<div class="card" style="margin-bottom:16px;"><div style="font-weight:700;margin-bottom:16px;">日次売上グラフ（直近14日）</div>${rows.length?bars:'<div style="color:#5C7180;font-size:14px;">データなし</div>'}</div>
+    <div class="card" style="margin-bottom:16px;"><div style="font-weight:700;margin-bottom:4px;">曜日別の平均売上</div><div style="color:#5C7180;font-size:14px;margin-bottom:14px;">祝日・祝前日は曜日に関わらず別集計(該当日は曜日の集計にも重複して含まれます)${spExcluded?`。特別日${spExcluded}日を除外`:''}</div>${rows.length?avgBars:'<div style="color:#5C7180;font-size:14px;">データなし</div>'}</div>
+    <div class="card"><div style="font-weight:700;margin-bottom:14px;">日別明細</div>${rows.length?detail:'<div style="color:#5C7180;font-size:14px;">データなし</div>'}</div>`;
   }else if(tab==='monthly'){
     const rows=Object.entries(monthlyMap).sort((a,b)=>b[0].localeCompare(a[0]));
     const max=Math.max(...rows.map(r=>r[1].total),1);
-    const bars=rows.slice(0,12).map(([k,v])=>hbar(k,v.total,max,`${v.count}件`,'#5b8ef5',80)).join('');
+    const bars=rows.slice(0,12).map(([k,v])=>hbar(k,v.total,max,`${v.count}件`,'#0072B0',80)).join('');
     const WD=['日','月','火','水','木','金','土'];
     const wdMap={};
+    const spByMonth={};
     Object.entries(dailyMap).forEach(([dk,v])=>{
       const mk=dk.slice(0,7), w=new Date(dk+'T12:00:00').getDay();
+      if(dk in STATE.specialDays){ spByMonth[mk]=(spByMonth[mk]||0)+1; return; }
       if(!wdMap[mk]) wdMap[mk]=Array.from({length:7},()=>({total:0,days:0}));
       wdMap[mk][w].total+=v.total; wdMap[mk][w].days++;
     });
@@ -1465,28 +1511,28 @@ function viewSales(){
       const a=wdMap[mk]; if(!a) return '';
       const avgs=a.map(x=>x.days?x.total/x.days:0), maxAvg=Math.max(...avgs);
       const order=[1,2,3,4,5,6,0];
-      return `<div style="margin-top:10px;"><div style="color:#9ca3af;font-size:11px;margin-bottom:4px;">曜日別(営業日あたりの平均 / 合計 / 営業日数)</div>
+      return `<div style="margin-top:10px;"><div style="color:#5C7180;font-size:14px;margin-bottom:4px;">曜日別(営業日あたりの平均 / 合計 / 営業日数)${spByMonth[mk]?`・特別日${spByMonth[mk]}日を除外`:''}</div>
         <div style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;">${order.map(w=>{const x=a[w],av=avgs[w],hi=x.days>0&&av===maxAvg;
-          return `<div style="background:${hi?'rgba(245,166,35,.15)':'#1e2135'};border:1px solid ${hi?'#f5a623':'#2e3250'};border-radius:7px;padding:5px 2px;text-align:center;">
-            <div style="font-size:11px;font-weight:700;color:${w===0?'#e05252':w===6?'#5b8ef5':'#e8eaf0'};">${WD[w]}</div>
-            ${x.days?`<div style="font-size:11px;font-weight:800;white-space:nowrap;color:${hi?'#f5a623':'#e8eaf0'};">${man(av)}</div><div style="font-size:9px;white-space:nowrap;color:#9ca3af;">計${man(x.total)}</div><div style="font-size:10px;color:#6b7280;">${x.days}日</div>`:`<div style="font-size:11px;color:#6b7280;margin-top:6px;">休み</div>`}
+          return `<div style="background:${hi?'rgba(0,115,173,.15)':'#E3F2FB'};border:1px solid ${hi?'#0073AD':'#D9E6EF'};border-radius:7px;padding:5px 2px;text-align:center;">
+            <div style="font-size:14px;font-weight:700;color:${w===0?'#C62828':w===6?'#0072B0':'#1C2B33'};">${WD[w]}</div>
+            ${x.days?`<div style="font-size:14px;font-weight:800;white-space:nowrap;color:${hi?'#0073AD':'#1C2B33'};">${man(av)}</div><div style="font-size:14px;white-space:nowrap;color:#5C7180;">計${man(x.total)}</div><div style="font-size:14px;color:#5C7180;">${x.days}日</div>`:`<div style="font-size:14px;color:#5C7180;margin-top:6px;">休み</div>`}
           </div>`;}).join('')}</div></div>`;
     };
-    const detail=rows.map(([k,v])=>`<div style="padding:10px 0;border-bottom:1px solid #2e3250;">
-      <div style="display:flex;justify-content:space-between;margin-bottom:6px;"><span style="color:#e8eaf0;font-weight:700;">${k}</span><span style="color:#5b8ef5;font-weight:800;font-size:17px;">${fmt(v.total)}</span></div>
-      <div style="display:flex;gap:16px;font-size:12px;flex-wrap:wrap;"><span style="color:#9ca3af;">${v.count}件</span>${v.guests>0?`<span style="color:#4caf80;">${v.guests}人</span><span style="color:#9b7fe8;">客単価 ${fmt(Math.round(v.total/v.guests))}</span>`:''}${v.cash>0?`<span style="color:#4caf80;">現金 ${fmt(v.cash)}</span>`:''}${v.card>0?`<span style="color:#5b8ef5;">カード ${fmt(v.card)}</span>`:''}${v.qr>0?`<span style="color:#9b7fe8;">QR ${fmt(v.qr)}</span>`:''}</div>
+    const detail=rows.map(([k,v])=>`<div style="padding:10px 0;border-bottom:1px solid #D9E6EF;">
+      <div style="display:flex;justify-content:space-between;margin-bottom:6px;"><span style="color:#1C2B33;font-weight:700;">${k}</span><span style="color:#0072B0;font-weight:800;font-size:17px;">${fmt(v.total)}</span></div>
+      <div style="display:flex;gap:16px;font-size:14px;flex-wrap:wrap;"><span style="color:#5C7180;">${v.count}件</span>${v.guests>0?`<span style="color:#1E7D46;">${v.guests}人</span><span style="color:#6D4FC2;">客単価 ${fmt(Math.round(v.total/v.guests))}</span>`:''}${v.cash>0?`<span style="color:#1E7D46;">現金 ${fmt(v.cash)}</span>`:''}${v.card>0?`<span style="color:#0072B0;">カード ${fmt(v.card)}</span>`:''}${v.qr>0?`<span style="color:#6D4FC2;">QR ${fmt(v.qr)}</span>`:''}</div>
       ${wdBlock(k)}
     </div>`).join('');
-    content=`<div class="card" style="margin-bottom:16px;"><div style="font-weight:700;margin-bottom:16px;">月次売上グラフ</div>${rows.length?bars:'<div style="color:#6b7280;font-size:13px;">データなし</div>'}</div>
-    <div class="card"><div style="font-weight:700;margin-bottom:14px;">月別内訳</div>${rows.length?detail:'<div style="color:#6b7280;font-size:13px;">データなし</div>'}</div>`;
+    content=`<div class="card" style="margin-bottom:16px;"><div style="font-weight:700;margin-bottom:16px;">月次売上グラフ</div>${rows.length?bars:'<div style="color:#5C7180;font-size:14px;">データなし</div>'}</div>
+    <div class="card"><div style="font-weight:700;margin-bottom:14px;">月別内訳</div>${rows.length?detail:'<div style="color:#5C7180;font-size:14px;">データなし</div>'}</div>`;
   }else if(tab==='receipts'){
     content=receiptsHTML(false);
   }else if(tab==='hourly'){
     const rows=Array.from({length:24},(_,h)=>[String(h).padStart(2,'0')+':00',hourlyMap[h]||{total:0,count:0}]);
     const max=Math.max(...rows.map(r=>r[1].total),1);
     const peak=rows.reduce((a,r)=>r[1].total>a[1].total?r:a,['',{total:0}])[0];
-    const bars=rows.map(([h,v])=>hbar(h,v.total,max,v.count>0?`${v.count}件`:'',h===peak?'#e05252':'#f5a623',50)).join('');
-    content=`<div class="card"><div style="font-weight:700;margin-bottom:16px;">時間帯別売上</div>${sales.length?bars:'<div style="color:#6b7280;font-size:13px;">データなし</div>'}</div>`;
+    const bars=rows.map(([h,v])=>hbar(h,v.total,max,v.count>0?`${v.count}件`:'',h===peak?'#C62828':'#0073AD',50)).join('');
+    content=`<div class="card"><div style="font-weight:700;margin-bottom:16px;">時間帯別売上</div>${sales.length?bars:'<div style="color:#5C7180;font-size:14px;">データなし</div>'}</div>`;
   }else if(tab==='items'){
     if(!window._salesItemFilter) window._salesItemFilter={period:'all',periodKey:'',category:'all'};
     const fil = window._salesItemFilter;
@@ -1513,7 +1559,7 @@ function viewSales(){
     const categoryOptions=['all',...new Set(Object.values(itemMap).map(v=>v.category))];
 
     const periodSelect=`
-      <select onchange="window._salesItemFilter.period=this.value;window._salesItemFilter.periodKey='';render()" style="width:auto;padding:6px 10px;font-size:13px;">
+      <select onchange="window._salesItemFilter.period=this.value;window._salesItemFilter.periodKey='';render()" style="width:auto;padding:6px 10px;font-size:14px;">
         <option value="all" ${fil.period==='all'?'selected':''}>全期間</option>
         <option value="daily" ${fil.period==='daily'?'selected':''}>日別で選ぶ</option>
         <option value="monthly" ${fil.period==='monthly'?'selected':''}>月別で選ぶ</option>
@@ -1521,42 +1567,42 @@ function viewSales(){
 
     let periodKeySelect='';
     if(fil.period==='daily'){
-      periodKeySelect=`<select onchange="window._salesItemFilter.periodKey=this.value;render()" style="width:auto;padding:6px 10px;font-size:13px;">
+      periodKeySelect=`<select onchange="window._salesItemFilter.periodKey=this.value;render()" style="width:auto;padding:6px 10px;font-size:14px;">
         <option value="">-- 日付を選択 --</option>
         ${dayOptions.map(d=>`<option value="${d}" ${fil.periodKey===d?'selected':''}>${d}</option>`).join('')}
       </select>`;
     }else if(fil.period==='monthly'){
-      periodKeySelect=`<select onchange="window._salesItemFilter.periodKey=this.value;render()" style="width:auto;padding:6px 10px;font-size:13px;">
+      periodKeySelect=`<select onchange="window._salesItemFilter.periodKey=this.value;render()" style="width:auto;padding:6px 10px;font-size:14px;">
         <option value="">-- 月を選択 --</option>
         ${monthOptions.map(m=>`<option value="${m}" ${fil.periodKey===m?'selected':''}>${m}</option>`).join('')}
       </select>`;
     }
 
     const categorySelect=`
-      <select onchange="window._salesItemFilter.category=this.value;render()" style="width:auto;padding:6px 10px;font-size:13px;">
+      <select onchange="window._salesItemFilter.category=this.value;render()" style="width:auto;padding:6px 10px;font-size:14px;">
         ${categoryOptions.map(c=>`<option value="${c}" ${fil.category===c?'selected':''}>${c==='all'?'全カテゴリー':c}</option>`).join('')}
       </select>`;
 
     const filterBar=`<div class="card" style="margin-bottom:16px;display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
-      <span style="color:#9ca3af;font-size:12px;">期間:</span>${periodSelect}${periodKeySelect}
-      <span style="color:#9ca3af;font-size:12px;margin-left:8px;">カテゴリー:</span>${categorySelect}
+      <span style="color:#5C7180;font-size:14px;">期間:</span>${periodSelect}${periodKeySelect}
+      <span style="color:#5C7180;font-size:14px;margin-left:8px;">カテゴリー:</span>${categorySelect}
     </div>`;
 
     const needsKey=(fil.period==='daily'||fil.period==='monthly')&&!fil.periodKey;
     const rows=Object.entries(filteredItemMap).sort((a,b)=>b[1].total-a[1].total);
     const max=Math.max(...rows.map(r=>r[1].total),1);
-    const rankColors=['#f5a623','#5b8ef5','#4caf80'];
+    const rankColors=['#0073AD','#0072B0','#1E7D46'];
     const items=rows.map(([name,v],i)=>`<div style="margin-bottom:10px;">
       <div style="display:flex;justify-content:space-between;margin-bottom:4px;">
-        <div style="display:flex;align-items:center;gap:8px;"><span style="color:${i<3?'#f5a623':'#9ca3af'};font-weight:700;min-width:40px;flex-shrink:0;font-variant-numeric:tabular-nums;">#${i+1}</span><span style="color:#e8eaf0;font-weight:600;">${name}</span><span style="color:#6b7280;font-size:11px;">${v.category}</span></div>
-        <div><span style="color:#f5a623;font-weight:800;font-size:15px;">${fmt(v.total)}</span><span style="color:#9ca3af;font-size:12px;margin-left:8px;">${v.qty}個</span></div>
+        <div style="display:flex;align-items:center;gap:8px;"><span style="color:${i<3?'#0073AD':'#5C7180'};font-weight:700;min-width:40px;flex-shrink:0;font-variant-numeric:tabular-nums;">#${i+1}</span><span style="color:#1C2B33;font-weight:600;">${name}</span><span style="color:#5C7180;font-size:14px;">${v.category}</span></div>
+        <div><span style="color:#0073AD;font-weight:800;font-size:16px;">${fmt(v.total)}</span><span style="color:#5C7180;font-size:14px;margin-left:8px;">${v.qty}個</span></div>
       </div>
-      <div style="background:#22263a;border-radius:6px;height:8px;overflow:hidden;"><div style="width:${(v.total/max)*100}%;background:${rankColors[i]||'rgba(107,114,128,.5)'};height:100%;border-radius:6px;"></div></div>
+      <div style="background:#E3F2FB;border-radius:6px;height:8px;overflow:hidden;"><div style="width:${(v.total/max)*100}%;background:${rankColors[i]||'rgba(107,114,128,.5)'};height:100%;border-radius:6px;"></div></div>
     </div>`).join('');
 
     const bodyHtml = needsKey
-      ? '<div style="color:#6b7280;font-size:13px;text-align:center;padding:32px 0;">期間を選択してください</div>'
-      : (rows.length?items:'<div style="color:#6b7280;font-size:13px;text-align:center;padding:32px 0;">データなし</div>');
+      ? '<div style="color:#5C7180;font-size:14px;text-align:center;padding:32px 0;">期間を選択してください</div>'
+      : (rows.length?items:'<div style="color:#5C7180;font-size:14px;text-align:center;padding:32px 0;">データなし</div>');
 
     content=`${filterBar}<div class="card"><div style="font-weight:700;margin-bottom:14px;">商品別売上ランキング</div>${bodyHtml}</div>`;
   }
@@ -1570,8 +1616,8 @@ function viewSales(){
 // ═══════════════════════════════════════════
 // ビュー: レジ金管理
 // ═══════════════════════════════════════════
-// ── 出金の「受取」管理(店主だけが押せる) ──
-// 出金(レジから抜いたお金)ごとに、店主が受け取ったかを記録する。「まだレジの中(予定)」の出金も、店主が受け取るお金なので対象。「小口へ移動」は小口現金で管理するので対象外。
+// ── 出金の「受取」管理(オーナーだけが押せる) ──
+// 出金(レジから抜いたお金)ごとに、オーナーが受け取ったかを記録する。「まだレジの中(予定)」の出金も、オーナーが受け取るお金なので対象。「小口へ移動」は小口現金で管理するので対象外。
 function canReceive(){ return CURRENT_ROLE==='owner' && !STATE.viewOnly; }
 function isUnreceived(t){ return t.type==='out' && t.purpose!=='petty' && !t.received_at; }
 function rcvList(log){
@@ -1590,18 +1636,18 @@ function rcvTag(t,date,which){
   if(t.received_at){
     const d=new Date(t.received_at);
     const lbl=(d.getMonth()+1)+'/'+d.getDate()+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
-    return `<span style="color:#4caf80;font-weight:700;">✓ 受取済 ${lbl}</span>${canReceive()?` <button onclick="unreceiveTx('${date}','${which}',${t.id})" style="background:none;border:none;color:#6b7280;font-size:11px;text-decoration:underline;padding:0 0 0 4px;">取消</button>`:''}`;
+    return `<span style="color:#1E7D46;font-weight:700;">✓ 受取済 ${lbl}</span>${canReceive()?` <button onclick="unreceiveTx('${date}','${which}',${t.id})" style="background:none;border:none;color:#5C7180;font-size:14px;text-decoration:underline;padding:0 0 0 4px;">取消</button>`:''}`;
   }
   return canReceive()
-    ? `<button onclick="receiveTx('${date}','${which}',${t.id})" style="padding:3px 12px;border-radius:7px;border:1px solid #4caf80;background:rgba(76,175,128,.15);color:#4caf80;font-size:12px;font-weight:700;">受取</button>`
-    : `<span style="color:#f5a623;">⏳ 未受取</span>`;
+    ? `<button onclick="receiveTx('${date}','${which}',${t.id})" style="padding:3px 12px;border-radius:7px;border:1px solid #1E7D46;background:rgba(30,125,70,.15);color:#1E7D46;font-size:14px;font-weight:700;">受取</button>`
+    : `<span style="color:#0073AD;">⏳ 未受取</span>`;
 }
 function cashRcvBanner(){
   const u=unreceivedAll();
   const total=u.reduce((a,x)=>a+x.t.amount,0);
-  if(u.length===0) return `<div class="card" style="margin-bottom:12px;border-left:3px solid #4caf80;color:#4caf80;font-size:13px;font-weight:700;">✓ 受取待ちの出金はありません</div>`;
+  if(u.length===0) return `<div class="card" style="margin-bottom:12px;border-left:3px solid #1E7D46;color:#1E7D46;font-size:14px;font-weight:700;">✓ 受取待ちの出金はありません</div>`;
   const oldest=u.map(x=>x.date).sort()[0];
-  return `<div class="card" style="margin-bottom:12px;border-left:3px solid #f5a623;"><div style="color:#f5a623;font-weight:800;font-size:14px;">⏳ 受取待ちの出金 ${fmt(total)}(${u.length}件)</div><div style="color:#9ca3af;font-size:12px;margin-top:4px;">いちばん古い未受取: ${oldest}${canReceive()?'。以前の分をまとめて済みにするには、その日のカードの「この日までの未受取をまとめて受取済みにする」を押してください。':'(受取は店主のみ押せます)'}</div></div>`;
+  return `<div class="card" style="margin-bottom:12px;border-left:3px solid #0073AD;"><div style="color:#0073AD;font-weight:800;font-size:16px;">⏳ 受取待ちの出金 ${fmt(total)}(${u.length}件)</div><div style="color:#5C7180;font-size:14px;margin-top:4px;">いちばん古い未受取: ${oldest}${canReceive()?'。以前の分をまとめて済みにするには、その日のカードの「この日までの未受取をまとめて受取済みにする」を押してください。':'(受取はオーナーのみ押せます)'}</div></div>`;
 }
 async function saveRcv(date,which,mut){
   if(!canReceive()) return;
@@ -1676,35 +1722,35 @@ function viewCash(){
   function denomRows(counts,onChange){
     const bills=DENOMS.filter(d=>d.t==='bill').map(d=>`
       <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;">
-        <span style="color:#e8eaf0;font-size:13px;width:110px;flex-shrink:0;">${d.l}</span>
+        <span style="color:#1C2B33;font-size:14px;width:110px;flex-shrink:0;">${d.l}</span>
         <input type="text" inputmode="numeric" pattern="[0-9]*" id="denom-${onChange}-${d.v}" value="${counts[d.v]||''}" oninput="${onChange}(${d.v},this.value)" style="width:72px;text-align:right;padding:6px 10px;" placeholder="0">
-        <span style="color:#9ca3af;font-size:12px;width:16px;">枚</span>
-        <span style="color:#9ca3af;font-size:13px;width:90px;text-align:right;">${Number(counts[d.v])>0?fmt(d.v*Number(counts[d.v])):''}</span>
+        <span style="color:#5C7180;font-size:14px;width:16px;">枚</span>
+        <span style="color:#5C7180;font-size:14px;width:90px;text-align:right;">${Number(counts[d.v])>0?fmt(d.v*Number(counts[d.v])):''}</span>
       </div>`).join('');
     const coins=DENOMS.filter(d=>d.t==='coin').map(d=>`
       <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;">
-        <span style="color:#e8eaf0;font-size:13px;width:110px;flex-shrink:0;">${d.l}</span>
+        <span style="color:#1C2B33;font-size:14px;width:110px;flex-shrink:0;">${d.l}</span>
         <input type="text" inputmode="numeric" pattern="[0-9]*" id="denom-${onChange}-${d.v}" value="${counts[d.v]||''}" oninput="${onChange}(${d.v},this.value)" style="width:72px;text-align:right;padding:6px 10px;" placeholder="0">
-        <span style="color:#9ca3af;font-size:12px;width:16px;">枚</span>
-        <span style="color:#9ca3af;font-size:13px;width:90px;text-align:right;">${Number(counts[d.v])>0?fmt(d.v*Number(counts[d.v])):''}</span>
+        <span style="color:#5C7180;font-size:14px;width:16px;">枚</span>
+        <span style="color:#5C7180;font-size:14px;width:90px;text-align:right;">${Number(counts[d.v])>0?fmt(d.v*Number(counts[d.v])):''}</span>
       </div>`).join('');
-    return `<div style="color:#f5a623;font-size:11px;font-weight:700;margin-bottom:6px;">── 紙　幣 ──</div>${bills}
-      <div style="color:#5b8ef5;font-size:11px;font-weight:700;margin:10px 0 6px;">── 硬　貨 ──</div>${coins}`;
+    return `<div style="color:#0073AD;font-size:14px;font-weight:700;margin-bottom:6px;">── 紙　幣 ──</div>${bills}
+      <div style="color:#0072B0;font-size:14px;font-weight:700;margin:10px 0 6px;">── 硬　貨 ──</div>${coins}`;
   }
 
-  const tabBtns=[['today','📋 本日'],['history','🗂 履歴']].map(([k,l])=>`<button onclick="window._cashState.tab='${k}';render()" style="padding:8px 18px;border-radius:8px;border:1px solid ${cs.tab===k?'#f5a623':'#2e3250'};background:${cs.tab===k?'rgba(245,166,35,.13)':'transparent'};color:${cs.tab===k?'#f5a623':'#9ca3af'};font-weight:600;font-size:14px;">${l}</button>`).join('');
+  const tabBtns=[['today','📋 本日'],['history','🗂 履歴']].map(([k,l])=>`<button onclick="window._cashState.tab='${k}';render()" style="padding:8px 18px;border-radius:8px;border:1px solid ${cs.tab===k?'#0073AD':'#D9E6EF'};background:${cs.tab===k?'rgba(0,115,173,.13)':'transparent'};color:${cs.tab===k?'#0073AD':'#5C7180'};font-weight:600;font-size:16px;">${l}</button>`).join('');
 
   let content='';
   if(cs.tab==='today'){
     const kpis=[
-      {label:'開店両替金',value:todayLog?fmt(openAmt):'未登録',color:'#5b8ef5'},
-      {label:'現金売上',value:fmt(cashSalesToday),color:'#4caf80'},
-      {label:'移動合計',value:(transferNet>=0?'+':'')+fmt(Math.abs(transferNet)),color:'#6b7280'},
-      {label:'理論残高',value:todayLog?fmt(expected):'—',color:'#f5a623'},
-    ].map(c=>`<div class="card" style="padding:14px 16px;"><div style="color:#9ca3af;font-size:11px;margin-bottom:4px;">${c.label}</div><div style="color:${c.color};font-weight:800;font-size:17px;">${c.value}</div></div>`).join('');
+      {label:'開店両替金',value:todayLog?fmt(openAmt):'未登録',color:'#0072B0'},
+      {label:'現金売上',value:fmt(cashSalesToday),color:'#1E7D46'},
+      {label:'移動合計',value:(transferNet>=0?'+':'')+fmt(Math.abs(transferNet)),color:'#5C7180'},
+      {label:'理論残高',value:todayLog?fmt(expected):'—',color:'#0073AD'},
+    ].map(c=>`<div class="card" style="padding:14px 16px;"><div style="color:#5C7180;font-size:14px;margin-bottom:4px;">${c.label}</div><div style="color:${c.color};font-weight:800;font-size:17px;">${c.value}</div></div>`).join('');
 
     if(!todayLog){
-      const inheritMsg=prevLog?`<div style="color:#4caf80;font-size:12px;margin-bottom:14px;padding:8px 12px;background:rgba(76,175,128,.1);border-radius:8px;">✅ 前日（${prevLog.date}）の閉店額 <strong>${fmt(prevLog.close_amount)}</strong> を引き継ぎました</div>`:'';
+      const inheritMsg=prevLog?`<div style="color:#1E7D46;font-size:14px;margin-bottom:14px;padding:8px 12px;background:rgba(30,125,70,.1);border-radius:8px;">✅ 前日（${prevLog.date}）の閉店額 <strong>${fmt(prevLog.close_amount)}</strong> を引き継ぎました</div>`:'';
       const openCountedTotal=denomTotal(cs.openCounts);
       const openTotalOutRemoved=(cs.openTransfers||[]).filter(t=>t.type==='out'&&t.removed!==false).reduce((s,t)=>s+t.amount,0);
       const openTotalOutPending=(cs.openTransfers||[]).filter(t=>t.type==='out'&&t.removed===false).reduce((s,t)=>s+t.amount,0);
@@ -1712,67 +1758,67 @@ function viewCash(){
       const openTotalIn=(cs.openTransfers||[]).filter(t=>t.type==='in').reduce((s,t)=>s+t.amount,0);
       const openFinalAmount=openCountedTotal-openTotalOutPending; // まだレジに残っている予定分だけ差引く
       const openTxRows=(cs.openTransfers||[]).map(t=>`
-        <div style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid #2e3250;font-size:13px;">
+        <div style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid #D9E6EF;font-size:14px;">
           <div style="display:flex;gap:10px;align-items:center;">
-            <span style="color:${t.type==='out'?'#e05252':'#4caf80'};font-weight:700;">${t.type==='out'?'▼ 出金':'▲ 入金'}</span>
-            <span style="color:#e8eaf0;">${fmt(t.amount)}</span>
-            ${t.type==='out'?(t.removed===false?`<span style="color:#5b8ef5;font-size:11px;">🕓 まだレジに残っている(予定)</span>`:`<span style="color:#6b7280;font-size:11px;">✓ 抜いた後</span>`):''}
-            ${t.purpose==='petty'?`<span style="color:#f5a623;font-size:11px;">🪙 小口へ移動</span>`:''}
-            ${t.note?`<span style="color:#9ca3af;">${t.note}</span>`:''}
+            <span style="color:${t.type==='out'?'#C62828':'#1E7D46'};font-weight:700;">${t.type==='out'?'▼ 出金':'▲ 入金'}</span>
+            <span style="color:#1C2B33;">${fmt(t.amount)}</span>
+            ${t.type==='out'?(t.removed===false?`<span style="color:#0072B0;font-size:14px;">🕓 まだレジに残っている(予定)</span>`:`<span style="color:#5C7180;font-size:14px;">✓ 抜いた後</span>`):''}
+            ${t.purpose==='petty'?`<span style="color:#0073AD;font-size:14px;">🪙 小口へ移動</span>`:''}
+            ${t.note?`<span style="color:#5C7180;">${t.note}</span>`:''}
           </div>
-          <button onclick="removeOpenTx(${t.id})" style="background:none;border:none;color:#e05252;font-size:16px;padding:0;">✕</button>
+          <button onclick="removeOpenTx(${t.id})" style="background:none;border:none;color:#C62828;font-size:16px;padding:0;">✕</button>
         </div>`).join('');
       content=`
         <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:20px;">${kpis}</div>
         <div class="card" style="margin-bottom:16px;">
-          <div style="color:#5b8ef5;font-weight:700;font-size:15px;margin-bottom:6px;">🌅 開店両替金を登録</div>
+          <div style="color:#0072B0;font-weight:700;font-size:16px;margin-bottom:6px;">🌅 開店両替金を登録</div>
           ${inheritMsg}
-          <div style="color:#6b7280;font-size:11px;margin-bottom:12px;">💡 今レジに実際にある金額をそのまま数えてください。すでに抜いたお金は数えなくてOKです。まだレジに残っていてこれから抜く分がある場合だけ、下の「出金」で「🕓 まだレジの中」を選んで登録すると自動で差し引かれます</div>
+          <div style="color:#5C7180;font-size:14px;margin-bottom:12px;">💡 今レジに実際にある金額をそのまま数えてください。すでに抜いたお金は数えなくてOKです。まだレジに残っていてこれから抜く分がある場合だけ、下の「出金」で「🕓 まだレジの中」を選んで登録すると自動で差し引かれます</div>
           ${denomRows(cs.openCounts,'updateOpenCount')}
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px;padding-top:12px;border-top:2px solid #2e3250;">
-            <span style="color:#e8eaf0;font-weight:700;font-size:15px;">カウント総額</span>
-            <span style="color:#f5a623;font-weight:900;font-size:22px;">${fmt(openCountedTotal)}</span>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px;padding-top:12px;border-top:2px solid #D9E6EF;">
+            <span style="color:#1C2B33;font-weight:700;font-size:16px;">カウント総額</span>
+            <span style="color:#0073AD;font-weight:900;font-size:22px;">${fmt(openCountedTotal)}</span>
           </div>
           ${STATE.viewOnly?'':`
-          <div style="margin-top:16px;padding:14px;background:#22263a;border-radius:10px;">
-            <div style="color:#e8eaf0;font-weight:700;font-size:13px;margin-bottom:10px;">💸 開店前のレジ金移動（任意）</div>
+          <div style="margin-top:16px;padding:14px;background:#E3F2FB;border-radius:10px;">
+            <div style="color:#1C2B33;font-weight:700;font-size:14px;margin-bottom:10px;">💸 開店前のレジ金移動（任意）</div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;margin-bottom:10px;">
               <div>
-                <div style="color:#9ca3af;font-size:11px;margin-bottom:4px;">種別</div>
+                <div style="color:#5C7180;font-size:14px;margin-bottom:4px;">種別</div>
                 <div style="display:flex;gap:6px;">
-                  <button onclick="window._cashState.openTxType='out';render()" style="padding:6px 12px;border-radius:7px;border:1px solid ${cs.openTxType==='out'?'#e05252':'#2e3250'};background:${cs.openTxType==='out'?'rgba(224,82,82,.13)':'transparent'};color:${cs.openTxType==='out'?'#e05252':'#9ca3af'};font-weight:700;font-size:12px;">▼ 出金</button>
-                  <button onclick="window._cashState.openTxType='in';render()" style="padding:6px 12px;border-radius:7px;border:1px solid ${cs.openTxType==='in'?'#4caf80':'#2e3250'};background:${cs.openTxType==='in'?'rgba(76,175,128,.13)':'transparent'};color:${cs.openTxType==='in'?'#4caf80':'#9ca3af'};font-weight:700;font-size:12px;">▲ 入金</button>
+                  <button onclick="window._cashState.openTxType='out';render()" style="padding:6px 12px;border-radius:7px;border:1px solid ${cs.openTxType==='out'?'#C62828':'#D9E6EF'};background:${cs.openTxType==='out'?'rgba(198,40,40,.13)':'transparent'};color:${cs.openTxType==='out'?'#C62828':'#5C7180'};font-weight:700;font-size:14px;">▼ 出金</button>
+                  <button onclick="window._cashState.openTxType='in';render()" style="padding:6px 12px;border-radius:7px;border:1px solid ${cs.openTxType==='in'?'#1E7D46':'#D9E6EF'};background:${cs.openTxType==='in'?'rgba(30,125,70,.13)':'transparent'};color:${cs.openTxType==='in'?'#1E7D46':'#5C7180'};font-weight:700;font-size:14px;">▲ 入金</button>
                 </div>
               </div>
               ${cs.openTxType==='out'?`
               <div>
-                <div style="color:#9ca3af;font-size:11px;margin-bottom:4px;">用途</div>
+                <div style="color:#5C7180;font-size:14px;margin-bottom:4px;">用途</div>
                 <div style="display:flex;gap:6px;">
-                  <button onclick="window._cashState.openTxPurpose='normal';render()" style="padding:6px 12px;border-radius:7px;border:1px solid ${cs.openTxPurpose==='normal'?'#5b8ef5':'#2e3250'};background:${cs.openTxPurpose==='normal'?'rgba(91,142,245,.13)':'transparent'};color:${cs.openTxPurpose==='normal'?'#5b8ef5':'#9ca3af'};font-weight:700;font-size:12px;">通常</button>
-                  <button onclick="window._cashState.openTxPurpose='petty';render()" style="padding:6px 12px;border-radius:7px;border:1px solid ${cs.openTxPurpose==='petty'?'#f5a623':'#2e3250'};background:${cs.openTxPurpose==='petty'?'rgba(245,166,35,.13)':'transparent'};color:${cs.openTxPurpose==='petty'?'#f5a623':'#9ca3af'};font-weight:700;font-size:12px;">🪙 小口に移動</button>
+                  <button onclick="window._cashState.openTxPurpose='normal';render()" style="padding:6px 12px;border-radius:7px;border:1px solid ${cs.openTxPurpose==='normal'?'#0072B0':'#D9E6EF'};background:${cs.openTxPurpose==='normal'?'rgba(0,114,176,.13)':'transparent'};color:${cs.openTxPurpose==='normal'?'#0072B0':'#5C7180'};font-weight:700;font-size:14px;">通常</button>
+                  <button onclick="window._cashState.openTxPurpose='petty';render()" style="padding:6px 12px;border-radius:7px;border:1px solid ${cs.openTxPurpose==='petty'?'#0073AD':'#D9E6EF'};background:${cs.openTxPurpose==='petty'?'rgba(0,115,173,.13)':'transparent'};color:${cs.openTxPurpose==='petty'?'#0073AD':'#5C7180'};font-weight:700;font-size:14px;">🪙 小口に移動</button>
                 </div>
               </div>
               <div>
-                <div style="color:#9ca3af;font-size:11px;margin-bottom:4px;">現金は今どこに？</div>
+                <div style="color:#5C7180;font-size:14px;margin-bottom:4px;">現金は今どこに？</div>
                 <div style="display:flex;gap:6px;">
-                  <button onclick="window._cashState.openTxRemoved=true;render()" style="padding:6px 12px;border-radius:7px;border:1px solid ${cs.openTxRemoved!==false?'#5b8ef5':'#2e3250'};background:${cs.openTxRemoved!==false?'rgba(91,142,245,.13)':'transparent'};color:${cs.openTxRemoved!==false?'#5b8ef5':'#9ca3af'};font-weight:700;font-size:12px;">✓ もう抜いた</button>
-                  <button onclick="window._cashState.openTxRemoved=false;render()" style="padding:6px 12px;border-radius:7px;border:1px solid ${cs.openTxRemoved===false?'#f5a623':'#2e3250'};background:${cs.openTxRemoved===false?'rgba(245,166,35,.13)':'transparent'};color:${cs.openTxRemoved===false?'#f5a623':'#9ca3af'};font-weight:700;font-size:12px;">🕓 まだレジの中</button>
+                  <button onclick="window._cashState.openTxRemoved=true;render()" style="padding:6px 12px;border-radius:7px;border:1px solid ${cs.openTxRemoved!==false?'#0072B0':'#D9E6EF'};background:${cs.openTxRemoved!==false?'rgba(0,114,176,.13)':'transparent'};color:${cs.openTxRemoved!==false?'#0072B0':'#5C7180'};font-weight:700;font-size:14px;">✓ もう抜いた</button>
+                  <button onclick="window._cashState.openTxRemoved=false;render()" style="padding:6px 12px;border-radius:7px;border:1px solid ${cs.openTxRemoved===false?'#0073AD':'#D9E6EF'};background:${cs.openTxRemoved===false?'rgba(0,115,173,.13)':'transparent'};color:${cs.openTxRemoved===false?'#0073AD':'#5C7180'};font-weight:700;font-size:14px;">🕓 まだレジの中</button>
                 </div>
               </div>`:''}
-              <div style="flex:1;min-width:100px;"><div style="color:#9ca3af;font-size:11px;margin-bottom:4px;">金額</div><input type="text" inputmode="numeric" pattern="[0-9]*" id="open-tx-amount-input" value="${cs.openTxAmount}" oninput="setOpenTxAmount(this.value)" placeholder="0"></div>
-              <div style="flex:2;min-width:120px;"><div style="color:#9ca3af;font-size:11px;margin-bottom:4px;">メモ</div><input value="${cs.openTxNote}" oninput="window._cashState.openTxNote=this.value" placeholder="例: 両替追加"></div>
-              <button class="btn-ghost" onclick="addOpenTx()" style="padding:7px 14px;font-size:13px;" ${!cs.openTxAmount||!isFinite(Number(cs.openTxAmount))||Number(cs.openTxAmount)<=0?'disabled':''}>追加</button>
+              <div style="flex:1;min-width:100px;"><div style="color:#5C7180;font-size:14px;margin-bottom:4px;">金額</div><input type="text" inputmode="numeric" pattern="[0-9]*" id="open-tx-amount-input" value="${cs.openTxAmount}" oninput="setOpenTxAmount(this.value)" placeholder="0"></div>
+              <div style="flex:2;min-width:120px;"><div style="color:#5C7180;font-size:14px;margin-bottom:4px;">メモ</div><input value="${cs.openTxNote}" oninput="window._cashState.openTxNote=this.value" placeholder="例: 両替追加"></div>
+              <button class="btn-ghost" onclick="addOpenTx()" style="padding:7px 14px;font-size:14px;" ${!cs.openTxAmount||!isFinite(Number(cs.openTxAmount))||Number(cs.openTxAmount)<=0?'disabled':''}>追加</button>
             </div>
-            ${(cs.openTransfers||[]).length>0?`<div style="border-top:1px solid #2e3250;padding-top:8px;">${openTxRows}</div>`:''}
+            ${(cs.openTransfers||[]).length>0?`<div style="border-top:1px solid #D9E6EF;padding-top:8px;">${openTxRows}</div>`:''}
           </div>`}
           ${(openTotalOutPending>0)?`
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-top:14px;padding-top:12px;border-top:1px solid #2e3250;">
-            <span style="color:#9ca3af;font-size:13px;">レジに残っている出金予定分を差引</span>
-            <span style="color:#e05252;font-weight:600;font-size:14px;">−${fmt(openTotalOutPending)}</span>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-top:14px;padding-top:12px;border-top:1px solid #D9E6EF;">
+            <span style="color:#5C7180;font-size:14px;">レジに残っている出金予定分を差引</span>
+            <span style="color:#C62828;font-weight:600;font-size:16px;">−${fmt(openTotalOutPending)}</span>
           </div>
           <div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px;">
-            <span style="color:#e8eaf0;font-weight:800;font-size:15px;">開店金額（最終）</span>
-            <span style="color:#5b8ef5;font-weight:900;font-size:20px;">${fmt(openFinalAmount)}</span>
+            <span style="color:#1C2B33;font-weight:800;font-size:16px;">開店金額（最終）</span>
+            <span style="color:#0072B0;font-weight:900;font-size:20px;">${fmt(openFinalAmount)}</span>
           </div>`:''}
           ${STATE.viewOnly?'':`
           <input placeholder="メモ（任意）" value="${cs.openNote}" oninput="window._cashState.openNote=this.value" style="margin-top:12px;">
@@ -1781,142 +1827,142 @@ function viewCash(){
     }else if(isOpen){
       if(STATE.viewOnly){
         const checkRowsVO=[
-          {label:'開店両替金',value:fmt(openAmt),color:'#5b8ef5'},
-          {label:'現金売上',value:fmt(cashSalesToday),color:'#4caf80'},
-          {label:'レジ金移動',value:(transferNet>=0?'+':'')+fmt(Math.abs(transferNet)),color:'#6b7280'},
-          {label:'理論残高',value:fmt(expected),color:'#f5a623'},
-        ].map(r=>`<div style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid #2e3250;font-size:13px;"><span style="color:#9ca3af;">${r.label}</span><span style="color:${r.color};font-weight:600;">${r.value}</span></div>`).join('');
+          {label:'開店両替金',value:fmt(openAmt),color:'#0072B0'},
+          {label:'現金売上',value:fmt(cashSalesToday),color:'#1E7D46'},
+          {label:'レジ金移動',value:(transferNet>=0?'+':'')+fmt(Math.abs(transferNet)),color:'#5C7180'},
+          {label:'理論残高',value:fmt(expected),color:'#0073AD'},
+        ].map(r=>`<div style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid #D9E6EF;font-size:14px;"><span style="color:#5C7180;">${r.label}</span><span style="color:${r.color};font-weight:600;">${r.value}</span></div>`).join('');
         content=`
         <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:20px;">${kpis}</div>
         <div class="card">
-          <div style="color:#f5a623;font-weight:700;font-size:15px;margin-bottom:14px;">🌅 営業中（閲覧のみ）</div>
+          <div style="color:#0073AD;font-weight:700;font-size:16px;margin-bottom:14px;">🌅 営業中（閲覧のみ）</div>
           ${checkRowsVO}
         </div>`;
       }else{
       const txRows=cs.transfers.map(t=>`
-        <div style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid #2e3250;font-size:13px;">
+        <div style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid #D9E6EF;font-size:14px;">
           <div style="display:flex;gap:10px;align-items:center;">
-            <span style="color:${t.type==='out'?'#e05252':'#4caf80'};font-weight:700;">${t.type==='out'?'▼ 出金':'▲ 入金'}</span>
-            <span style="color:#e8eaf0;">${fmt(t.amount)}</span>
-            ${t.type==='out'?(t.removed===false?`<span style="color:#5b8ef5;font-size:11px;">🕓 まだレジに残っている(予定)</span>`:`<span style="color:#6b7280;font-size:11px;">✓ 抜いた後</span>`):''}
-            ${t.purpose==='petty'?`<span style="color:#f5a623;font-size:11px;">🪙 小口へ移動</span>`:''}
-            ${t.note?`<span style="color:#9ca3af;">${t.note}</span>`:''}
+            <span style="color:${t.type==='out'?'#C62828':'#1E7D46'};font-weight:700;">${t.type==='out'?'▼ 出金':'▲ 入金'}</span>
+            <span style="color:#1C2B33;">${fmt(t.amount)}</span>
+            ${t.type==='out'?(t.removed===false?`<span style="color:#0072B0;font-size:14px;">🕓 まだレジに残っている(予定)</span>`:`<span style="color:#5C7180;font-size:14px;">✓ 抜いた後</span>`):''}
+            ${t.purpose==='petty'?`<span style="color:#0073AD;font-size:14px;">🪙 小口へ移動</span>`:''}
+            ${t.note?`<span style="color:#5C7180;">${t.note}</span>`:''}
           </div>
-          <button onclick="removeTx(${t.id})" style="background:none;border:none;color:#e05252;font-size:16px;padding:0;">✕</button>
+          <button onclick="removeTx(${t.id})" style="background:none;border:none;color:#C62828;font-size:16px;padding:0;">✕</button>
         </div>`).join('');
 
       const checkRows=[
-        {label:'開店両替金',value:fmt(openAmt),color:'#5b8ef5'},
-        {label:'現金売上',value:fmt(cashSalesToday),color:'#4caf80'},
-        {label:'レジ金移動',value:(transferNet>=0?'+':'')+fmt(Math.abs(transferNet)),color:'#6b7280'},
-        {label:'理論残高',value:fmt(expected),color:'#f5a623'},
-        {label:'カウント総額',value:fmt(countedTotal),color:'#e8eaf0'},
-        ...(totalOutPending>0?[{label:'　　└ レジに残っている出金予定分を差引',value:'−'+fmt(totalOutPending),color:'#e05252'}]:[]),
-        {label:'最終残高',value:fmt(closeAmt),color:'#e8eaf0'},
-      ].map(r=>`<div style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid #2e3250;font-size:13px;"><span style="color:#9ca3af;">${r.label}</span><span style="color:${r.color};font-weight:600;">${r.value}</span></div>`).join('');
+        {label:'開店両替金',value:fmt(openAmt),color:'#0072B0'},
+        {label:'現金売上',value:fmt(cashSalesToday),color:'#1E7D46'},
+        {label:'レジ金移動',value:(transferNet>=0?'+':'')+fmt(Math.abs(transferNet)),color:'#5C7180'},
+        {label:'理論残高',value:fmt(expected),color:'#0073AD'},
+        {label:'カウント総額',value:fmt(countedTotal),color:'#1C2B33'},
+        ...(totalOutPending>0?[{label:'　　└ レジに残っている出金予定分を差引',value:'−'+fmt(totalOutPending),color:'#C62828'}]:[]),
+        {label:'最終残高',value:fmt(closeAmt),color:'#1C2B33'},
+      ].map(r=>`<div style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid #D9E6EF;font-size:14px;"><span style="color:#5C7180;">${r.label}</span><span style="color:${r.color};font-weight:600;">${r.value}</span></div>`).join('');
 
       content=`
         <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:20px;">${kpis}</div>
-        <div class="card" style="margin-bottom:16px;border:1px solid rgba(91,142,245,.2);">
-          <div style="color:#e8eaf0;font-weight:700;font-size:15px;margin-bottom:14px;">💸 レジ金移動</div>
+        <div class="card" style="margin-bottom:16px;border:1px solid rgba(0,114,176,.2);">
+          <div style="color:#1C2B33;font-weight:700;font-size:16px;margin-bottom:14px;">💸 レジ金移動</div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;margin-bottom:10px;">
             <div>
-              <div style="color:#9ca3af;font-size:12px;margin-bottom:4px;">種別</div>
+              <div style="color:#5C7180;font-size:14px;margin-bottom:4px;">種別</div>
               <div style="display:flex;gap:6px;">
-                <button onclick="window._cashState.txType='out';render()" style="padding:7px 14px;border-radius:7px;border:1px solid ${cs.txType==='out'?'#e05252':'#2e3250'};background:${cs.txType==='out'?'rgba(224,82,82,.13)':'transparent'};color:${cs.txType==='out'?'#e05252':'#9ca3af'};font-weight:700;font-size:13px;">▼ 出金</button>
-                <button onclick="window._cashState.txType='in';render()" style="padding:7px 14px;border-radius:7px;border:1px solid ${cs.txType==='in'?'#4caf80':'#2e3250'};background:${cs.txType==='in'?'rgba(76,175,128,.13)':'transparent'};color:${cs.txType==='in'?'#4caf80':'#9ca3af'};font-weight:700;font-size:13px;">▲ 入金</button>
+                <button onclick="window._cashState.txType='out';render()" style="padding:7px 14px;border-radius:7px;border:1px solid ${cs.txType==='out'?'#C62828':'#D9E6EF'};background:${cs.txType==='out'?'rgba(198,40,40,.13)':'transparent'};color:${cs.txType==='out'?'#C62828':'#5C7180'};font-weight:700;font-size:14px;">▼ 出金</button>
+                <button onclick="window._cashState.txType='in';render()" style="padding:7px 14px;border-radius:7px;border:1px solid ${cs.txType==='in'?'#1E7D46':'#D9E6EF'};background:${cs.txType==='in'?'rgba(30,125,70,.13)':'transparent'};color:${cs.txType==='in'?'#1E7D46':'#5C7180'};font-weight:700;font-size:14px;">▲ 入金</button>
               </div>
             </div>
             ${cs.txType==='out'?`
             <div>
-              <div style="color:#9ca3af;font-size:12px;margin-bottom:4px;">用途</div>
+              <div style="color:#5C7180;font-size:14px;margin-bottom:4px;">用途</div>
               <div style="display:flex;gap:6px;">
-                <button onclick="window._cashState.txPurpose='normal';render()" style="padding:7px 14px;border-radius:7px;border:1px solid ${cs.txPurpose==='normal'?'#5b8ef5':'#2e3250'};background:${cs.txPurpose==='normal'?'rgba(91,142,245,.13)':'transparent'};color:${cs.txPurpose==='normal'?'#5b8ef5':'#9ca3af'};font-weight:700;font-size:13px;">通常</button>
-                <button onclick="window._cashState.txPurpose='petty';render()" style="padding:7px 14px;border-radius:7px;border:1px solid ${cs.txPurpose==='petty'?'#f5a623':'#2e3250'};background:${cs.txPurpose==='petty'?'rgba(245,166,35,.13)':'transparent'};color:${cs.txPurpose==='petty'?'#f5a623':'#9ca3af'};font-weight:700;font-size:13px;">🪙 小口に移動</button>
+                <button onclick="window._cashState.txPurpose='normal';render()" style="padding:7px 14px;border-radius:7px;border:1px solid ${cs.txPurpose==='normal'?'#0072B0':'#D9E6EF'};background:${cs.txPurpose==='normal'?'rgba(0,114,176,.13)':'transparent'};color:${cs.txPurpose==='normal'?'#0072B0':'#5C7180'};font-weight:700;font-size:14px;">通常</button>
+                <button onclick="window._cashState.txPurpose='petty';render()" style="padding:7px 14px;border-radius:7px;border:1px solid ${cs.txPurpose==='petty'?'#0073AD':'#D9E6EF'};background:${cs.txPurpose==='petty'?'rgba(0,115,173,.13)':'transparent'};color:${cs.txPurpose==='petty'?'#0073AD':'#5C7180'};font-weight:700;font-size:14px;">🪙 小口に移動</button>
               </div>
             </div>
             <div>
-              <div style="color:#9ca3af;font-size:12px;margin-bottom:4px;">現金は今どこに？</div>
+              <div style="color:#5C7180;font-size:14px;margin-bottom:4px;">現金は今どこに？</div>
               <div style="display:flex;gap:6px;">
-                <button onclick="window._cashState.txRemoved=true;render()" style="padding:7px 14px;border-radius:7px;border:1px solid ${cs.txRemoved!==false?'#5b8ef5':'#2e3250'};background:${cs.txRemoved!==false?'rgba(91,142,245,.13)':'transparent'};color:${cs.txRemoved!==false?'#5b8ef5':'#9ca3af'};font-weight:700;font-size:13px;">✓ もう抜いた</button>
-                <button onclick="window._cashState.txRemoved=false;render()" style="padding:7px 14px;border-radius:7px;border:1px solid ${cs.txRemoved===false?'#f5a623':'#2e3250'};background:${cs.txRemoved===false?'rgba(245,166,35,.13)':'transparent'};color:${cs.txRemoved===false?'#f5a623':'#9ca3af'};font-weight:700;font-size:13px;">🕓 まだレジの中</button>
+                <button onclick="window._cashState.txRemoved=true;render()" style="padding:7px 14px;border-radius:7px;border:1px solid ${cs.txRemoved!==false?'#0072B0':'#D9E6EF'};background:${cs.txRemoved!==false?'rgba(0,114,176,.13)':'transparent'};color:${cs.txRemoved!==false?'#0072B0':'#5C7180'};font-weight:700;font-size:14px;">✓ もう抜いた</button>
+                <button onclick="window._cashState.txRemoved=false;render()" style="padding:7px 14px;border-radius:7px;border:1px solid ${cs.txRemoved===false?'#0073AD':'#D9E6EF'};background:${cs.txRemoved===false?'rgba(0,115,173,.13)':'transparent'};color:${cs.txRemoved===false?'#0073AD':'#5C7180'};font-weight:700;font-size:14px;">🕓 まだレジの中</button>
               </div>
             </div>`:''}
-            <div style="flex:1;min-width:110px;"><div style="color:#9ca3af;font-size:12px;margin-bottom:4px;">金額</div><input type="text" inputmode="numeric" pattern="[0-9]*" id="tx-amount-input" value="${cs.txAmount}" oninput="setTxAmount(this.value)" placeholder="0"></div>
-            <div style="flex:2;min-width:140px;"><div style="color:#9ca3af;font-size:12px;margin-bottom:4px;">メモ</div><input value="${cs.txNote}" oninput="window._cashState.txNote=this.value" placeholder="例: 両替"></div>
+            <div style="flex:1;min-width:110px;"><div style="color:#5C7180;font-size:14px;margin-bottom:4px;">金額</div><input type="text" inputmode="numeric" pattern="[0-9]*" id="tx-amount-input" value="${cs.txAmount}" oninput="setTxAmount(this.value)" placeholder="0"></div>
+            <div style="flex:2;min-width:140px;"><div style="color:#5C7180;font-size:14px;margin-bottom:4px;">メモ</div><input value="${cs.txNote}" oninput="window._cashState.txNote=this.value" placeholder="例: 両替"></div>
             <button class="btn-ghost" onclick="addTx()" style="padding:8px 16px;" ${!cs.txAmount||!isFinite(Number(cs.txAmount))||Number(cs.txAmount)<=0?'disabled':''}>追加</button>
           </div>
-          ${cs.transfers.length>0?`<div style="border-top:1px solid #2e3250;padding-top:10px;">${txRows}</div>`:''}
+          ${cs.transfers.length>0?`<div style="border-top:1px solid #D9E6EF;padding-top:10px;">${txRows}</div>`:''}
         </div>
-        <div class="card" style="border:1px solid rgba(245,166,35,.2);">
-          <div style="color:#e05252;font-weight:700;font-size:15px;margin-bottom:4px;">🌙 閉店 — レジ内現金を実査</div>
-          <div style="color:#6b7280;font-size:11px;margin-bottom:12px;">💡 今レジに実際にある金額をそのまま数えてください。営業中に抜いたお金(「✓ もう抜いた」で登録したもの)は数えなくてOKです。閉店時にこれから抜く分がある場合だけ「🕓 まだレジの中」で登録すると自動で差し引かれます</div>
+        <div class="card" style="border:1px solid rgba(0,115,173,.2);">
+          <div style="color:#C62828;font-weight:700;font-size:16px;margin-bottom:4px;">🌙 閉店 — レジ内現金を実査</div>
+          <div style="color:#5C7180;font-size:14px;margin-bottom:12px;">💡 今レジに実際にある金額をそのまま数えてください。営業中に抜いたお金(「✓ もう抜いた」で登録したもの)は数えなくてOKです。閉店時にこれから抜く分がある場合だけ「🕓 まだレジの中」で登録すると自動で差し引かれます</div>
           ${denomRows(cs.closeCounts,'updateCloseCount')}
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px;padding-top:12px;border-top:2px solid #2e3250;">
-            <span style="color:#e8eaf0;font-weight:700;font-size:15px;">カウント総額</span>
-            <span style="color:#f5a623;font-weight:900;font-size:22px;">${fmt(countedTotal)}</span>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px;padding-top:12px;border-top:2px solid #D9E6EF;">
+            <span style="color:#1C2B33;font-weight:700;font-size:16px;">カウント総額</span>
+            <span style="color:#0073AD;font-weight:900;font-size:22px;">${fmt(countedTotal)}</span>
           </div>
           ${countedTotal>0?`
-            <div style="margin-top:16px;padding:16px;background:#22263a;border-radius:10px;">
-              <div style="color:#e8eaf0;font-weight:700;font-size:14px;margin-bottom:12px;">過不足チェック</div>
+            <div style="margin-top:16px;padding:16px;background:#E3F2FB;border-radius:10px;">
+              <div style="color:#1C2B33;font-weight:700;font-size:16px;margin-bottom:12px;">過不足チェック</div>
               ${checkRows}
               <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px;padding-top:10px;">
-                <span style="color:#e8eaf0;font-weight:800;font-size:16px;">過不足</span>
-                <span style="font-weight:900;font-size:26px;color:${diff===0?'#4caf80':diff>0?'#5b8ef5':'#e05252'};">${diff===0?'± 0':(diff>0?'+':'')+fmt(diff)}</span>
+                <span style="color:#1C2B33;font-weight:800;font-size:16px;">過不足</span>
+                <span style="font-weight:900;font-size:26px;color:${diff===0?'#1E7D46':diff>0?'#0072B0':'#C62828'};">${diff===0?'± 0':(diff>0?'+':'')+fmt(diff)}</span>
               </div>
             </div>`:''}
-          <button class="btn-danger" onclick="doCloseRegister()" style="width:100%;padding:12px 0;margin-top:14px;font-size:15px;" ${countedTotal===0?'disabled':''}>閉店処理を確定</button>
+          <button class="btn-danger" onclick="doCloseRegister()" style="width:100%;padding:12px 0;margin-top:14px;font-size:16px;" ${countedTotal===0?'disabled':''}>閉店処理を確定</button>
         </div>`;
       }
     }else if(isClosed){
       const rows2=[
-        {label:'開店両替金',value:fmt(todayLog.open_amount||0),color:'#5b8ef5'},
-        {label:'現金売上',value:fmt(todayLog.cash_sales||0),color:'#4caf80'},
-        {label:'実査額',value:fmt(todayLog.close_amount||0),color:'#e8eaf0'},
-      ].map(r=>`<div style="display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid #2e3250;font-size:14px;"><span style="color:#9ca3af;">${r.label}</span><span style="color:${r.color};font-weight:600;">${r.value}</span></div>`).join('');
+        {label:'開店両替金',value:fmt(todayLog.open_amount||0),color:'#0072B0'},
+        {label:'現金売上',value:fmt(todayLog.cash_sales||0),color:'#1E7D46'},
+        {label:'実査額',value:fmt(todayLog.close_amount||0),color:'#1C2B33'},
+      ].map(r=>`<div style="display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid #D9E6EF;font-size:16px;"><span style="color:#5C7180;">${r.label}</span><span style="color:${r.color};font-weight:600;">${r.value}</span></div>`).join('');
       content=`
         <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:20px;">${kpis}</div>
         <div class="card">
-          <div style="color:#e05252;font-weight:700;font-size:16px;margin-bottom:16px;">✅ 本日の閉店集計</div>
+          <div style="color:#C62828;font-weight:700;font-size:16px;margin-bottom:16px;">✅ 本日の閉店集計</div>
           ${rows2}
           <div style="display:flex;justify-content:space-between;align-items:center;padding-top:14px;">
-            <span style="color:#e8eaf0;font-weight:800;font-size:16px;">過不足</span>
-            <span style="font-weight:900;font-size:28px;color:${todayLog.diff===0?'#4caf80':todayLog.diff>0?'#5b8ef5':'#e05252'};">${todayLog.diff===0?'± 0':(todayLog.diff>0?'+':'')+fmt(todayLog.diff)}</span>
+            <span style="color:#1C2B33;font-weight:800;font-size:16px;">過不足</span>
+            <span style="font-weight:900;font-size:28px;color:${todayLog.diff===0?'#1E7D46':todayLog.diff>0?'#0072B0':'#C62828'};">${todayLog.diff===0?'± 0':(todayLog.diff>0?'+':'')+fmt(todayLog.diff)}</span>
           </div>
-          <div style="margin-top:14px;color:#5b8ef5;font-size:13px;padding:8px 12px;background:rgba(91,142,245,.1);border-radius:8px;">📋 明日の開店時に閉店額（${fmt(todayLog.close_amount)}）が自動で引き継がれます</div>
-          ${STATE.viewOnly?'':`<button class="btn-ghost" onclick="reopenRegister()" style="width:100%;padding:10px 0;margin-top:12px;font-size:13px;color:#e05252;border-color:rgba(224,82,82,.3);">↩️ 間違えて閉めた場合はこちら（閉店を取り消す）</button>`}
+          <div style="margin-top:14px;color:#0072B0;font-size:14px;padding:8px 12px;background:rgba(0,114,176,.1);border-radius:8px;">📋 明日の開店時に閉店額（${fmt(todayLog.close_amount)}）が自動で引き継がれます</div>
+          ${STATE.viewOnly?'':`<button class="btn-ghost" onclick="reopenRegister()" style="width:100%;padding:10px 0;margin-top:12px;font-size:14px;color:#C62828;border-color:rgba(198,40,40,.3);">↩️ 間違えて閉めた場合はこちら（閉店を取り消す）</button>`}
         </div>`;
     }
   }else{
     if(!window._cashHistoryOpen) window._cashHistoryOpen={};
     const logs=[...STATE.cashLogs].sort((a,b)=>b.date.localeCompare(a.date));
-    content=logs.length===0?'<div class="card"><div style="color:#6b7280;font-size:14px;">まだ記録がありません</div></div>':logs.map(log=>{
+    content=logs.length===0?'<div class="card"><div style="color:#5C7180;font-size:16px;">まだ記録がありません</div></div>':logs.map(log=>{
       const isClosedLog = !!log.closed_at;
-      const borderColor = isClosedLog ? '#e05252' : '#f5a623';
+      const borderColor = isClosedLog ? '#C62828' : '#0073AD';
       const statusBadge = isClosedLog
-        ? `<span style="display:inline-flex;align-items:center;gap:4px;color:#e05252;font-size:11px;font-weight:700;background:rgba(224,82,82,.13);padding:3px 9px;border-radius:99px;">🌙 閉店済み</span>`
-        : `<span style="display:inline-flex;align-items:center;gap:4px;color:#f5a623;font-size:11px;font-weight:700;background:rgba(245,166,35,.13);padding:3px 9px;border-radius:99px;">🌅 営業中</span>`;
+        ? `<span style="display:inline-flex;align-items:center;gap:4px;color:#C62828;font-size:14px;font-weight:700;background:rgba(198,40,40,.13);padding:3px 9px;border-radius:99px;">🌙 閉店済み</span>`
+        : `<span style="display:inline-flex;align-items:center;gap:4px;color:#0073AD;font-size:14px;font-weight:700;background:rgba(0,115,173,.13);padding:3px 9px;border-radius:99px;">🌅 営業中</span>`;
 
       const isOpenDetail = !!window._cashHistoryOpen[log.date];
       let openTransfersLog=[], closeTransfersLog=[];
       try{ openTransfersLog=JSON.parse(log.open_transfers_json||'[]'); }catch(e){}
       try{ closeTransfersLog=JSON.parse(log.transfers_json||'[]'); }catch(e){}
-      const txLine = (t,which) => `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:3px 0;font-size:12px;">
-          <span><span style="color:${t.type==='out'?'#e05252':'#4caf80'};font-weight:700;">${t.type==='out'?'▼ 出金':'▲ 入金'}</span> <span style="color:#e8eaf0;">${fmt(t.amount)}</span> ${t.type==='out'&&t.removed===false?`<span style="color:#5b8ef5;">🕓 予定</span>`:''} ${t.purpose==='petty'?`<span style="color:#f5a623;">🪙 小口へ移動</span>`:''} ${rcvTag(t,log.date,which)}</span>
-          ${t.note?`<span style="color:#9ca3af;">${t.note}</span>`:''}
+      const txLine = (t,which) => `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:3px 0;font-size:14px;">
+          <span><span style="color:${t.type==='out'?'#C62828':'#1E7D46'};font-weight:700;">${t.type==='out'?'▼ 出金':'▲ 入金'}</span> <span style="color:#1C2B33;">${fmt(t.amount)}</span> ${t.type==='out'&&t.removed===false?`<span style="color:#0072B0;">🕓 予定</span>`:''} ${t.purpose==='petty'?`<span style="color:#0073AD;">🪙 小口へ移動</span>`:''} ${rcvTag(t,log.date,which)}</span>
+          ${t.note?`<span style="color:#5C7180;">${t.note}</span>`:''}
         </div>`;
 
       // 出入金は常に表示し、メモのみ詳細トグルの中に入れる
       const transfersBlock = (openTransfersLog.length>0 || closeTransfersLog.length>0) ? `
-        <div style="margin-top:10px;padding-top:10px;border-top:1px solid #2e3250;">
-          ${openTransfersLog.length>0?`<div style="margin-bottom:8px;"><div style="color:#5b8ef5;font-size:11px;font-weight:700;margin-bottom:4px;">開店時のレジ金移動</div>${openTransfersLog.map(t=>txLine(t,'open')).join('')}</div>`:''}
-          ${closeTransfersLog.length>0?`<div><div style="color:#e05252;font-size:11px;font-weight:700;margin-bottom:4px;">閉店時のレジ金移動</div>${closeTransfersLog.map(t=>txLine(t,'close')).join('')}</div>`:''}
-          ${canReceive()&&[...openTransfersLog,...closeTransfersLog].some(isUnreceived)?`<button onclick="receiveUpTo('${log.date}')" style="margin-top:8px;padding:6px 12px;border-radius:7px;border:1px solid rgba(76,175,128,.5);background:rgba(76,175,128,.1);color:#4caf80;font-size:12px;font-weight:700;">この日までの未受取をまとめて受取済みにする</button>`:''}
+        <div style="margin-top:10px;padding-top:10px;border-top:1px solid #D9E6EF;">
+          ${openTransfersLog.length>0?`<div style="margin-bottom:8px;"><div style="color:#0072B0;font-size:14px;font-weight:700;margin-bottom:4px;">開店時のレジ金移動</div>${openTransfersLog.map(t=>txLine(t,'open')).join('')}</div>`:''}
+          ${closeTransfersLog.length>0?`<div><div style="color:#C62828;font-size:14px;font-weight:700;margin-bottom:4px;">閉店時のレジ金移動</div>${closeTransfersLog.map(t=>txLine(t,'close')).join('')}</div>`:''}
+          ${canReceive()&&[...openTransfersLog,...closeTransfersLog].some(isUnreceived)?`<button onclick="receiveUpTo('${log.date}')" style="margin-top:8px;padding:6px 12px;border-radius:7px;border:1px solid rgba(30,125,70,.5);background:rgba(30,125,70,.1);color:#1E7D46;font-size:14px;font-weight:700;">この日までの未受取をまとめて受取済みにする</button>`:''}
         </div>` : '';
 
       const detailBlock = isOpenDetail ? `
-        <div style="margin-top:12px;padding-top:12px;border-top:1px solid #2e3250;">
-          ${log.note?`<div style="color:#9ca3af;font-size:12px;">📝 メモ: <span style="color:#e8eaf0;">${log.note}</span></div>`:'<div style="color:#6b7280;font-size:12px;">メモはありません</div>'}
+        <div style="margin-top:12px;padding-top:12px;border-top:1px solid #D9E6EF;">
+          ${log.note?`<div style="color:#5C7180;font-size:14px;">📝 メモ: <span style="color:#1C2B33;">${log.note}</span></div>`:'<div style="color:#5C7180;font-size:14px;">メモはありません</div>'}
         </div>` : '';
 
       return `
@@ -1924,25 +1970,25 @@ function viewCash(){
         <div style="display:flex;justify-content:space-between;align-items:flex-start;">
           <div>
             <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;">
-              <span style="color:#e8eaf0;font-weight:700;">${log.date}</span>
+              <span style="color:#1C2B33;font-weight:700;">${log.date}</span>
               ${statusBadge}
             </div>
-            <div style="display:flex;gap:14px;font-size:13px;flex-wrap:wrap;">
-              <span style="color:#9ca3af;">両替金 <span style="color:#5b8ef5;font-weight:600;">${fmt(log.open_amount||0)}</span></span>
-              <span style="color:#9ca3af;">現金売上 <span style="color:#4caf80;font-weight:600;">${fmt(log.cash_sales||0)}</span></span>
+            <div style="display:flex;gap:14px;font-size:14px;flex-wrap:wrap;">
+              <span style="color:#5C7180;">両替金 <span style="color:#0072B0;font-weight:600;">${fmt(log.open_amount||0)}</span></span>
+              <span style="color:#5C7180;">現金売上 <span style="color:#1E7D46;font-weight:600;">${fmt(log.cash_sales||0)}</span></span>
             </div>
           </div>
-          ${isClosedLog?`<div style="text-align:right;"><div style="font-size:11px;color:#9ca3af;margin-bottom:2px;">過不足</div><div style="font-weight:900;font-size:22px;color:${log.diff===0?'#4caf80':log.diff>0?'#5b8ef5':'#e05252'};">${log.diff===0?'± 0':(log.diff>0?'+':'')+fmt(log.diff)}</div></div>`:''}
+          ${isClosedLog?`<div style="text-align:right;"><div style="font-size:14px;color:#5C7180;margin-bottom:2px;">過不足</div><div style="font-weight:900;font-size:22px;color:${log.diff===0?'#1E7D46':log.diff>0?'#0072B0':'#C62828'};">${log.diff===0?'± 0':(log.diff>0?'+':'')+fmt(log.diff)}</div></div>`:''}
         </div>
         ${transfersBlock}
-        <button onclick="toggleCashHistoryDetail('${log.date}')" style="background:none;border:none;color:#6b7280;font-size:12px;padding:6px 0 0;cursor:pointer;">${isOpenDetail?'▲ メモを閉じる':'▼ メモを見る'}</button>
+        <button onclick="toggleCashHistoryDetail('${log.date}')" style="background:none;border:none;color:#5C7180;font-size:14px;padding:6px 0 0;cursor:pointer;">${isOpenDetail?'▲ メモを閉じる':'▼ メモを見る'}</button>
         ${detailBlock}
       </div>`;
     }).join('');
     content=cashRcvBanner()+content;
   }
 
-  return `<div style="max-width:760px;">${unprocBanner()}<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;"><h2 style="margin-bottom:0;">レジ金管理${STATE.viewOnly?'<span style="color:#6b7280;font-size:12px;font-weight:400;margin-left:8px;">（閲覧のみ）</span>':''}</h2>${STATE.viewOnly?'':`<button class="btn-ghost" onclick="openCashDrawer()" style="padding:8px 18px;font-size:14px;">🔓 ドロワーを開く</button>`}</div><div style="display:flex;gap:6px;margin-bottom:20px;">${tabBtns}</div>${content}</div>`;
+  return `<div style="max-width:760px;">${unprocBanner()}<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;"><h2 style="margin-bottom:0;">レジ金管理${STATE.viewOnly?'<span style="color:#5C7180;font-size:14px;font-weight:400;margin-left:8px;">（閲覧のみ）</span>':''}</h2>${STATE.viewOnly?'':`<button class="btn-ghost" onclick="openCashDrawer()" style="padding:8px 18px;font-size:16px;">🔓 ドロワーを開く</button>`}</div><div style="display:flex;gap:6px;margin-bottom:20px;">${tabBtns}</div>${content}</div>`;
 }
 
 function updateOpenCount(v,val){
@@ -2007,7 +2053,7 @@ function toggleCashHistoryDetail(date){
 // 出金を小口現金の入金として経費帳(petty_cashテーブル)に連動記録する
 async function linkTransferToPettyCash(amount, note){
   try{
-    // 小口現金テーブルは店主・経理のみ直接書き込めるため、店員でも使える専用の関数(pos_petty_in)経由で登録する
+    // 小口現金テーブルはオーナー・経理のみ直接書き込めるため、店員でも使える専用の関数(pos_petty_in)経由で登録する
     const { data, error } = await sb.rpc('pos_petty_in', {
       p_date: todayStr(), p_amount: amount,
       p_memo: note ? `レジから移動 - ${note}` : 'レジから移動'
@@ -2138,7 +2184,7 @@ async function doCloseRegister(){
 
 async function reopenRegister(){
   if(STATE.viewOnly) return;
-  confirmAction('閉店を取り消しますか？<br><span style="font-size:12px;color:#9ca3af;">実査額の記録は消え、営業中の状態に戻ります（入出金の履歴は引き継がれます）</span>', '閉店を取り消す', async()=>{
+  confirmAction('閉店を取り消しますか？<br><span style="font-size:14px;color:#5C7180;">実査額の記録は消え、営業中の状態に戻ります（入出金の履歴は引き継がれます）</span>', '閉店を取り消す', async()=>{
     const today = todayStr();
     const todayLog = STATE.cashLogs.find(l=>l.date===today);
     if(!todayLog) return;
@@ -2168,72 +2214,72 @@ function optionPanel(ms){
   const editingIdx = ms.editingOptIdx;
 
   const optList = opts.map((o,i)=>`
-    <div style="background:#22263a;border-radius:8px;padding:12px;margin-bottom:8px;border:1px solid #2e3250;">
+    <div style="background:#E3F2FB;border-radius:8px;padding:12px;margin-bottom:8px;border:1px solid #D9E6EF;">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
         <div>
-          <span style="color:#e8eaf0;font-weight:700;">${o.name}</span>
-          <span style="color:#9ca3af;font-size:12px;margin-left:8px;">${o.type==='single'?'単一選択':'複数選択'}</span>
+          <span style="color:#1C2B33;font-weight:700;">${o.name}</span>
+          <span style="color:#5C7180;font-size:14px;margin-left:8px;">${o.type==='single'?'単一選択':'複数選択'}</span>
         </div>
         <div style="display:flex;gap:6px;">
-          <button class="btn-ghost" onclick="startEditOpt(${i})" style="padding:4px 10px;font-size:11px;">編集</button>
-          <button class="btn-danger" onclick="removeOpt(${i})" style="padding:4px 10px;font-size:11px;">削除</button>
+          <button class="btn-ghost" onclick="startEditOpt(${i})" style="padding:4px 10px;font-size:14px;">編集</button>
+          <button class="btn-danger" onclick="removeOpt(${i})" style="padding:4px 10px;font-size:14px;">削除</button>
         </div>
       </div>
       <div style="display:flex;gap:6px;flex-wrap:wrap;">
-        ${o.choices.map(c=>`<span style="background:#1a1d27;border:1px solid #2e3250;border-radius:6px;padding:3px 10px;font-size:12px;color:${c.price>0?'#f5a623':c.price<0?'#e05252':'#9ca3af'};">${c.label}${c.price!==0?(c.price>0?'+':'')+c.price+'円':''}</span>`).join('')}
+        ${o.choices.map(c=>`<span style="background:#F5F9FC;border:1px solid #D9E6EF;border-radius:6px;padding:3px 10px;font-size:14px;color:${c.price>0?'#0073AD':c.price<0?'#C62828':'#5C7180'};">${c.label}${c.price!==0?(c.price>0?'+':'')+c.price+'円':''}</span>`).join('')}
       </div>
     </div>`).join('');
 
   const choiceList = (editingIdx>=0?eo.choices:[]).map((c,ci)=>`
     <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;">
-      <span style="color:#e8eaf0;font-size:13px;flex:1;">${c.label}</span>
-      <span style="color:${c.price>0?'#f5a623':c.price<0?'#e05252':'#9ca3af'};font-size:13px;width:70px;">${c.price!==0?(c.price>0?'+':'')+c.price+'円':'差額なし'}</span>
-      <button onclick="removeChoice(${ci})" style="background:rgba(224,82,82,.2);border:none;border-radius:5px;color:#e05252;width:22px;height:22px;cursor:pointer;">✕</button>
+      <span style="color:#1C2B33;font-size:14px;flex:1;">${c.label}</span>
+      <span style="color:${c.price>0?'#0073AD':c.price<0?'#C62828':'#5C7180'};font-size:14px;width:70px;">${c.price!==0?(c.price>0?'+':'')+c.price+'円':'差額なし'}</span>
+      <button onclick="removeChoice(${ci})" style="background:rgba(198,40,40,.2);border:none;border-radius:5px;color:#C62828;width:22px;height:22px;cursor:pointer;">✕</button>
     </div>`).join('');
 
   return `
-  <div style="background:#0f1117;border:1px solid #f5a623;border-radius:10px;padding:16px;margin-top:12px;">
-    <div style="color:#f5a623;font-weight:700;font-size:14px;margin-bottom:14px;">⚙️ オプション設定</div>
+  <div style="background:#FFFFFF;border:1px solid #0073AD;border-radius:10px;padding:16px;margin-top:12px;">
+    <div style="color:#0073AD;font-weight:700;font-size:16px;margin-bottom:14px;">⚙️ オプション設定</div>
 
-    ${optList||'<div style="color:#6b7280;font-size:13px;margin-bottom:12px;">まだオプションがありません</div>'}
+    ${optList||'<div style="color:#5C7180;font-size:14px;margin-bottom:12px;">まだオプションがありません</div>'}
 
-    <div style="border-top:1px solid #2e3250;padding-top:14px;margin-top:4px;">
-      <div style="color:#e8eaf0;font-weight:700;font-size:13px;margin-bottom:10px;">${editingIdx>=0?'オプションを編集':'＋ オプションを追加'}</div>
+    <div style="border-top:1px solid #D9E6EF;padding-top:14px;margin-top:4px;">
+      <div style="color:#1C2B33;font-weight:700;font-size:14px;margin-bottom:10px;">${editingIdx>=0?'オプションを編集':'＋ オプションを追加'}</div>
       <div style="display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap;align-items:flex-end;">
         <div style="flex:2;min-width:140px;">
-          <div style="color:#9ca3af;font-size:11px;margin-bottom:3px;">グループ名</div>
-          <input id="opt-name-inp" value="${eo.name}" oninput="window._menuState.editingOpt.name=this.value" placeholder="例: 辛さ、トッピング" style="font-size:13px;">
+          <div style="color:#5C7180;font-size:14px;margin-bottom:3px;">グループ名</div>
+          <input id="opt-name-inp" value="${eo.name}" oninput="window._menuState.editingOpt.name=this.value" placeholder="例: 辛さ、トッピング" style="font-size:14px;">
         </div>
         <div>
-          <div style="color:#9ca3af;font-size:11px;margin-bottom:3px;">選択タイプ</div>
+          <div style="color:#5C7180;font-size:14px;margin-bottom:3px;">選択タイプ</div>
           <div style="display:flex;gap:6px;">
-            <button onclick="window._menuState.editingOpt.type='single';render()" style="padding:6px 12px;border-radius:7px;border:1px solid ${eo.type==='single'?'#5b8ef5':'#2e3250'};background:${eo.type==='single'?'rgba(91,142,245,.13)':'transparent'};color:${eo.type==='single'?'#5b8ef5':'#9ca3af'};font-size:12px;font-weight:700;">単一選択</button>
-            <button onclick="window._menuState.editingOpt.type='multi';render()" style="padding:6px 12px;border-radius:7px;border:1px solid ${eo.type==='multi'?'#9b7fe8':'#2e3250'};background:${eo.type==='multi'?'rgba(155,127,232,.13)':'transparent'};color:${eo.type==='multi'?'#9b7fe8':'#9ca3af'};font-size:12px;font-weight:700;">複数選択</button>
+            <button onclick="window._menuState.editingOpt.type='single';render()" style="padding:6px 12px;border-radius:7px;border:1px solid ${eo.type==='single'?'#0072B0':'#D9E6EF'};background:${eo.type==='single'?'rgba(0,114,176,.13)':'transparent'};color:${eo.type==='single'?'#0072B0':'#5C7180'};font-size:14px;font-weight:700;">単一選択</button>
+            <button onclick="window._menuState.editingOpt.type='multi';render()" style="padding:6px 12px;border-radius:7px;border:1px solid ${eo.type==='multi'?'#6D4FC2':'#D9E6EF'};background:${eo.type==='multi'?'rgba(155,127,232,.13)':'transparent'};color:${eo.type==='multi'?'#6D4FC2':'#5C7180'};font-size:14px;font-weight:700;">複数選択</button>
           </div>
         </div>
       </div>
 
-      <div style="background:#1a1d27;border-radius:8px;padding:12px;margin-bottom:10px;">
-        <div style="color:#9ca3af;font-size:11px;margin-bottom:8px;">選択肢 ${editingIdx>=0?'('+eo.choices.length+'件)':''}</div>
+      <div style="background:#F5F9FC;border-radius:8px;padding:12px;margin-bottom:10px;">
+        <div style="color:#5C7180;font-size:14px;margin-bottom:8px;">選択肢 ${editingIdx>=0?'('+eo.choices.length+'件)':''}</div>
         ${choiceList}
         <div style="display:flex;gap:8px;align-items:flex-end;margin-top:8px;">
           <div style="flex:2;min-width:100px;">
-            <div style="color:#9ca3af;font-size:11px;margin-bottom:3px;">選択肢名</div>
-            <input id="choice-label-inp" value="${nc.label}" oninput="window._menuState.newChoice.label=this.value" placeholder="例: 辛め、チャーシュー" style="font-size:13px;">
+            <div style="color:#5C7180;font-size:14px;margin-bottom:3px;">選択肢名</div>
+            <input id="choice-label-inp" value="${nc.label}" oninput="window._menuState.newChoice.label=this.value" placeholder="例: 辛め、チャーシュー" style="font-size:14px;">
           </div>
           <div style="width:100px;">
-            <div style="color:#9ca3af;font-size:11px;margin-bottom:3px;">差額（円）</div>
-            <input id="choice-price-inp" type="number" value="${nc.price}" oninput="window._menuState.newChoice.price=Number(this.value)" placeholder="0" style="font-size:13px;">
+            <div style="color:#5C7180;font-size:14px;margin-bottom:3px;">差額（円）</div>
+            <input id="choice-price-inp" type="number" value="${nc.price}" oninput="window._menuState.newChoice.price=Number(this.value)" placeholder="0" style="font-size:14px;">
           </div>
-          <button class="btn-ghost" onclick="addChoice()" style="padding:7px 14px;font-size:13px;" ${editingIdx<0?'disabled':''}>追加</button>
+          <button class="btn-ghost" onclick="addChoice()" style="padding:7px 14px;font-size:14px;" ${editingIdx<0?'disabled':''}>追加</button>
         </div>
       </div>
 
       <div style="display:flex;gap:8px;">
         ${editingIdx>=0
-          ?`<button class="btn-primary" onclick="saveOpt()" style="flex:1;padding:8px 0;font-size:13px;">オプションを保存</button>
-            <button class="btn-ghost" onclick="cancelEditOpt()" style="padding:8px 16px;font-size:13px;">取消</button>`
-          :`<button class="btn-ghost" onclick="startNewOpt()" style="flex:1;padding:8px 0;font-size:13px;">新しいグループを追加</button>`
+          ?`<button class="btn-primary" onclick="saveOpt()" style="flex:1;padding:8px 0;font-size:14px;">オプションを保存</button>
+            <button class="btn-ghost" onclick="cancelEditOpt()" style="padding:8px 16px;font-size:14px;">取消</button>`
+          :`<button class="btn-ghost" onclick="startNewOpt()" style="flex:1;padding:8px 0;font-size:14px;">新しいグループを追加</button>`
         }
       </div>
     </div>
@@ -2338,7 +2384,7 @@ function initMenuSort(){
         e.preventDefault();
         e.dataTransfer.dropEffect = 'move';
         if(item !== _dragSrc){
-          item.style.borderColor = '#f5a623';
+          item.style.borderColor = '#0073AD';
         }
       });
       item.addEventListener('dragleave', e=>{
@@ -2369,7 +2415,7 @@ function initMenuSort(){
         const over = el ? el.closest('.menu-sort-item') : null;
         document.querySelectorAll('.menu-sort-item').forEach(i=>i.style.borderColor='');
         if(over && over !== _dragSrc){
-          over.style.borderColor = '#f5a623';
+          over.style.borderColor = '#0073AD';
         }
       }, {passive:false});
       item.addEventListener('touchend', e=>{
@@ -2416,9 +2462,9 @@ function viewMenu(){
   if(!window._menuState) window._menuState={editId:null,form:{name:'',price:'',category:STATE.categories[0]||'',options:[]},newCat:'',error:'',showOptPanel:false,editingOpt:{name:'',type:'single',choices:[]},editingOptIdx:-1,newChoice:{label:'',price:0}};
   const ms=window._menuState;
   const catTags=STATE.categories.map(c=>`
-    <div style="display:flex;align-items:center;gap:4px;background:#22263a;border-radius:8px;padding:5px 10px;border:1px solid #2e3250;">
-      <span style="color:#e8eaf0;font-size:13px;font-weight:600;">${c}</span>
-      <button onclick="deleteCategory('${c}')" style="background:none;border:none;color:#e05252;font-size:14px;line-height:1;padding:0 2px;">✕</button>
+    <div style="display:flex;align-items:center;gap:4px;background:#E3F2FB;border-radius:8px;padding:5px 10px;border:1px solid #D9E6EF;">
+      <span style="color:#1C2B33;font-size:14px;font-weight:600;">${c}</span>
+      <button onclick="deleteCategory('${c}')" style="background:none;border:none;color:#C62828;font-size:16px;line-height:1;padding:0 2px;">✕</button>
     </div>`).join('');
 
   const catOptions=STATE.categories.map(c=>`<option value="${c}" ${ms.form.category===c?'selected':''}>${c}</option>`).join('');
@@ -2430,30 +2476,30 @@ function viewMenu(){
       <div class="card menu-sort-item" data-id="${item.id}" data-cat="${cat}" draggable="true"
         style="padding:14px 16px;display:flex;justify-content:space-between;align-items:center;cursor:default;transition:opacity .2s,border-color .2s;">
         <div style="display:flex;align-items:center;gap:10px;">
-          <span class="drag-handle" style="color:#2e3250;font-size:18px;cursor:grab;user-select:none;padding:0 4px;" title="ドラッグで並べ替え">⠿</span>
+          <span class="drag-handle" style="color:#D9E6EF;font-size:18px;cursor:grab;user-select:none;padding:0 4px;" title="ドラッグで並べ替え">⠿</span>
           <div>
-            <div style="color:#e8eaf0;font-weight:700;">${item.name}</div>
-            <div style="color:#f5a623;font-weight:800;font-size:15px;">${fmt(item.price)}</div>
+            <div style="color:#1C2B33;font-weight:700;">${item.name}</div>
+            <div style="color:#0073AD;font-weight:800;font-size:16px;">${fmt(item.price)}</div>
           </div>
         </div>
         <div style="display:flex;gap:6px;">
-          <button class="btn-ghost" onclick="editMenuItem(${item.id})" style="padding:6px 10px;font-size:12px;">編集</button>
-          <button class="btn-danger" onclick="deleteMenuItem(${item.id})" style="padding:6px 10px;font-size:12px;">削除</button>
+          <button class="btn-ghost" onclick="editMenuItem(${item.id})" style="padding:6px 10px;font-size:14px;">編集</button>
+          <button class="btn-danger" onclick="deleteMenuItem(${item.id})" style="padding:6px 10px;font-size:14px;">削除</button>
         </div>
       </div>`).join('');
     return `<div style="margin-bottom:20px;">
       <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;">
-        <div style="color:#9ca3af;font-size:13px;font-weight:700;">${cat}</div>
-        <div style="color:#6b7280;font-size:11px;">← ドラッグで並べ替え</div>
+        <div style="color:#5C7180;font-size:14px;font-weight:700;">${cat}</div>
+        <div style="color:#5C7180;font-size:14px;">← ドラッグで並べ替え</div>
       </div>
       <div class="menu-sort-list" data-cat="${cat}" style="display:flex;flex-direction:column;gap:8px;">${cards}</div>
     </div>`;
   }).join('');
 
   return `<div><h2>メニュー管理</h2>
-    ${ms.error?`<div style="color:#e05252;font-size:13px;margin-bottom:12px;padding:8px 12px;background:rgba(224,82,82,.1);border-radius:8px;">❌ ${ms.error}</div>`:''}
+    ${ms.error?`<div style="color:#C62828;font-size:14px;margin-bottom:12px;padding:8px 12px;background:rgba(198,40,40,.1);border-radius:8px;">❌ ${ms.error}</div>`:''}
     <div class="card" style="margin-bottom:20px;">
-      <div style="color:#5b8ef5;font-weight:700;font-size:14px;margin-bottom:14px;">🏷 カテゴリー管理</div>
+      <div style="color:#0072B0;font-weight:700;font-size:16px;margin-bottom:14px;">🏷 カテゴリー管理</div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">${catTags}</div>
       <div style="display:flex;gap:8px;">
         <input id="new-cat-input" value="${ms.newCat}" oninput="window._menuState.newCat=this.value" placeholder="新しいカテゴリー名" style="flex:1;">
@@ -2462,11 +2508,11 @@ function viewMenu(){
     </div>
     <div class="card" style="margin-bottom:20px;">
       <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;">
-        <div><div style="color:#9ca3af;font-size:12px;margin-bottom:4px;">カテゴリー</div>
+        <div><div style="color:#5C7180;font-size:14px;margin-bottom:4px;">カテゴリー</div>
           <select id="menu-cat-sel" onchange="window._menuState.form.category=this.value" style="width:auto;">${catOptions}</select>
         </div>
-        <div style="flex:1;min-width:140px;"><div style="color:#9ca3af;font-size:12px;margin-bottom:4px;">メニュー名</div><input id="menu-name-inp" value="${ms.form.name}" oninput="window._menuState.form.name=this.value" placeholder="例: 餃子"></div>
-        <div style="width:120px;"><div style="color:#9ca3af;font-size:12px;margin-bottom:4px;">価格（円）</div><input id="menu-price-inp" type="number" value="${ms.form.price}" oninput="window._menuState.form.price=this.value" placeholder="500"></div>
+        <div style="flex:1;min-width:140px;"><div style="color:#5C7180;font-size:14px;margin-bottom:4px;">メニュー名</div><input id="menu-name-inp" value="${ms.form.name}" oninput="window._menuState.form.name=this.value" placeholder="例: 餃子"></div>
+        <div style="width:120px;"><div style="color:#5C7180;font-size:14px;margin-bottom:4px;">価格（円）</div><input id="menu-price-inp" type="number" value="${ms.form.price}" oninput="window._menuState.form.price=this.value" placeholder="500"></div>
         <button class="btn-primary" onclick="saveMenuItem()" style="padding:8px 16px;">${ms.editId?'更新':'追加'}</button>
         <button class="btn-ghost" onclick="window._menuState.showOptPanel=!window._menuState.showOptPanel;render()" style="padding:8px 16px;">⚙️ オプション${ms.form.options&&ms.form.options.length>0?' ('+ms.form.options.length+')':''}</button>
         ${ms.editId?`<button class="btn-ghost" onclick="window._menuState.editId=null;window._menuState.form={name:'',price:'',category:STATE.categories[0]||'',options:[]};window._menuState.showOptPanel=false;render()" style="padding:8px 16px;">取消</button>`:''}
@@ -2556,22 +2602,22 @@ function viewTableSettings(){
         </div>`:`
         <div style="display:flex;justify-content:space-between;align-items:center;">
           <div style="display:flex;align-items:center;gap:12px;">
-            <span style="color:#e8eaf0;font-weight:700;font-size:16px;">${t.name}</span>
-            ${badge(t.seats+'席','#6b7280')}
-            ${badge(t.status,SC[t.status]||'#6b7280')}
+            <span style="color:#1C2B33;font-weight:700;font-size:16px;">${t.name}</span>
+            ${badge(t.seats+'席','#5C7180')}
+            ${badge(t.status,SC[t.status]||'#5C7180')}
           </div>
           <div style="display:flex;gap:6px;">
-            <button class="btn-ghost" onclick="startTableEdit('${t.id}')" style="padding:6px 12px;font-size:12px;">編集</button>
-            <button class="btn-danger" onclick="deleteTable('${t.id}')" style="padding:6px 12px;font-size:12px;" ${t.status!=='空席'?'disabled':''}>削除</button>
+            <button class="btn-ghost" onclick="startTableEdit('${t.id}')" style="padding:6px 12px;font-size:14px;">編集</button>
+            <button class="btn-danger" onclick="deleteTable('${t.id}')" style="padding:6px 12px;font-size:14px;" ${t.status!=='空席'?'disabled':''}>削除</button>
           </div>
         </div>`}
     </div>`).join('');
   return `<div style="max-width:680px;"><h2>テーブル設定</h2>
     <div class="card" style="margin-bottom:20px;">
-      <div style="color:#f5a623;font-weight:700;font-size:14px;margin-bottom:14px;">＋ テーブルを追加</div>
+      <div style="color:#0073AD;font-weight:700;font-size:16px;margin-bottom:14px;">＋ テーブルを追加</div>
       <div style="display:flex;gap:10px;align-items:flex-end;">
-        <div style="flex:2;"><div style="color:#9ca3af;font-size:12px;margin-bottom:4px;">テーブル名</div><input id="new-table-name" value="${ts.newName}" oninput="window._tsState.newName=this.value" placeholder="例: カウンター1"></div>
-        <div style="width:100px;"><div style="color:#9ca3af;font-size:12px;margin-bottom:4px;">座席数</div><input type="number" min="1" max="20" id="new-table-seats" value="${ts.newSeats}" oninput="window._tsState.newSeats=this.value"></div>
+        <div style="flex:2;"><div style="color:#5C7180;font-size:14px;margin-bottom:4px;">テーブル名</div><input id="new-table-name" value="${ts.newName}" oninput="window._tsState.newName=this.value" placeholder="例: カウンター1"></div>
+        <div style="width:100px;"><div style="color:#5C7180;font-size:14px;margin-bottom:4px;">座席数</div><input type="number" min="1" max="20" id="new-table-seats" value="${ts.newSeats}" oninput="window._tsState.newSeats=this.value"></div>
         <button class="btn-primary" onclick="addTable()" style="padding:8px 16px;">追加</button>
       </div>
     </div>
@@ -2606,29 +2652,29 @@ function viewSettings(){
     <div class="card" style="margin-bottom:16px;">
       ${[{k:'name',l:'店舗名',p:'○○食堂'},{k:'address',l:'住所',p:'東京都渋谷区…'},{k:'tel',l:'電話番号',p:'03-0000-0000'},{k:'registrationNo',l:'インボイス登録番号',p:'T1234567890123'},{k:'message',l:'レシート末尾メッセージ',p:'またのご来店をお待ちしております'}].map(f=>`
         <div style="margin-bottom:14px;">
-          <div style="color:#9ca3af;font-size:12px;margin-bottom:4px;">${f.l}</div>
+          <div style="color:#5C7180;font-size:14px;margin-bottom:4px;">${f.l}</div>
           <input id="shop-${f.k}" value="${s[f.k]||''}" placeholder="${f.p}">
         </div>`).join('')}
       <div style="margin-bottom:14px;">
-        <div style="color:#9ca3af;font-size:12px;margin-bottom:4px;">🖨 プリンター中継サーバーのアドレス</div>
+        <div style="color:#5C7180;font-size:14px;margin-bottom:4px;">🖨 プリンター中継サーバーのアドレス</div>
         <input id="shop-printerProxyUrl" value="${s.printerProxyUrl||'http://192.168.10.200:8080'}" placeholder="http://192.168.10.200:8080">
-        <div style="color:#6b7280;font-size:11px;line-height:1.6;margin-top:4px;">お店のWi-Fi内にいるときだけ、印刷・ドロワー操作でこのアドレスに接続します。外出先では印刷関連のボタンは使えません。</div>
+        <div style="color:#5C7180;font-size:14px;line-height:1.6;margin-top:4px;">お店のWi-Fi内にいるときだけ、印刷・ドロワー操作でこのアドレスに接続します。外出先では印刷関連のボタンは使えません。</div>
       </div>
     </div>
     <button class="btn-primary" onclick="saveShop()" style="width:100%;padding:12px 0;font-size:16px;">設定を保存</button>
-    <div style="margin-top:12px;padding:14px;background:#22263a;border-radius:10px;border:1px solid #2e3250;">
-      <div style="color:#9ca3af;font-size:12px;margin-bottom:10px;">🖨 プリンター・ドロワーテスト</div>
+    <div style="margin-top:12px;padding:14px;background:#E3F2FB;border-radius:10px;border:1px solid #D9E6EF;">
+      <div style="color:#5C7180;font-size:14px;margin-bottom:10px;">🖨 プリンター・ドロワーテスト</div>
       <div style="display:flex;gap:8px;">
-        <button class="btn-ghost" onclick="testDrawer()" style="flex:1;padding:10px 0;font-size:14px;">🔓 ドロワーを開く</button>
-        <button class="btn-ghost" onclick="testPrint()" style="flex:1;padding:10px 0;font-size:14px;">🖨 テスト印刷</button>
+        <button class="btn-ghost" onclick="testDrawer()" style="flex:1;padding:10px 0;font-size:16px;">🔓 ドロワーを開く</button>
+        <button class="btn-ghost" onclick="testPrint()" style="flex:1;padding:10px 0;font-size:16px;">🖨 テスト印刷</button>
       </div>
-      <div style="color:#9ca3af;font-size:11px;margin-top:8px;line-height:1.6;">
+      <div style="color:#5C7180;font-size:14px;margin-top:8px;line-height:1.6;">
         ※ プリンターと同じWi-Fiに接続し、IPアドレスを保存してからテストしてください<br>
-        ※ 初回はブラウザで <span style="color:#5b8ef5;">http://[IPアドレス]:8008</span> を開いて接続を許可する必要があります
+        ※ 初回はブラウザで <span style="color:#0072B0;">http://[IPアドレス]:8008</span> を開いて接続を許可する必要があります
       </div>
     </div>
     <div style="margin-top:16px;text-align:center;">
-      <button onclick="doPosLogout()" style="background:none;border:none;color:#6b7280;font-size:13px;cursor:pointer;text-decoration:underline;">ログアウトする</button>
+      <button onclick="doPosLogout()" style="background:none;border:none;color:#5C7180;font-size:14px;cursor:pointer;text-decoration:underline;">ログアウトする</button>
     </div>
   </div>`;
 }
@@ -2677,13 +2723,13 @@ function openPunchQr(){
   ov.id = 'punch-qr-overlay';
   ov.style.cssText = 'position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.78);z-index:9997;display:flex;align-items:center;justify-content:center;padding:20px;';
   ov.innerHTML = `
-    <div style="background:#1a1d27;border:1px solid #2e3250;border-radius:18px;padding:24px 26px;max-width:420px;width:100%;text-align:center;box-shadow:0 8px 32px rgba(0,0,0,.5);">
-      <div style="color:#e8eaf0;font-size:18px;font-weight:800;margin-bottom:6px;">📲 出退勤の打刻</div>
-      <div style="color:#9ca3af;font-size:13px;line-height:1.7;margin-bottom:14px;">スマホのカメラでQRを読み取って、<br>出勤・退勤を打刻してください</div>
-      <div id="pq-box" style="background:#fff;border-radius:12px;padding:14px;width:min(70vw,300px);height:min(70vw,300px);margin:0 auto;display:flex;align-items:center;justify-content:center;color:#6b7280;font-size:13px;">読み込み中…</div>
-      <div style="height:6px;background:#22263a;border-radius:3px;margin:14px auto 6px;max-width:300px;overflow:hidden;"><div id="pq-bar" style="height:100%;width:0;background:#5b8ef5;"></div></div>
-      <div id="pq-msg" style="color:#9ca3af;font-size:12px;min-height:18px;">QRは30秒ごとに自動で切り替わります</div>
-      <button onclick="closePunchQr()" style="margin-top:16px;width:100%;padding:12px 0;background:#22263a;border:1px solid #2e3250;border-radius:8px;color:#9ca3af;font-weight:700;font-size:14px;cursor:pointer;">閉じる</button>
+    <div style="background:#F5F9FC;border:1px solid #D9E6EF;border-radius:18px;padding:24px 26px;max-width:420px;width:100%;text-align:center;box-shadow:0 8px 32px rgba(0,0,0,.5);">
+      <div style="color:#1C2B33;font-size:18px;font-weight:800;margin-bottom:6px;">📲 出退勤の打刻</div>
+      <div style="color:#5C7180;font-size:14px;line-height:1.7;margin-bottom:14px;">スマホのカメラでQRを読み取って、<br>出勤・退勤を打刻してください</div>
+      <div id="pq-box" style="background:#fff;border-radius:12px;padding:14px;width:min(70vw,300px);height:min(70vw,300px);margin:0 auto;display:flex;align-items:center;justify-content:center;color:#5C7180;font-size:14px;">読み込み中…</div>
+      <div style="height:6px;background:#E3F2FB;border-radius:3px;margin:14px auto 6px;max-width:300px;overflow:hidden;"><div id="pq-bar" style="height:100%;width:0;background:#0072B0;"></div></div>
+      <div id="pq-msg" style="color:#5C7180;font-size:14px;min-height:18px;">QRは30秒ごとに自動で切り替わります</div>
+      <button onclick="closePunchQr()" style="margin-top:16px;width:100%;padding:12px 0;background:#E3F2FB;border:1px solid #D9E6EF;border-radius:8px;color:#5C7180;font-weight:700;font-size:16px;cursor:pointer;">閉じる</button>
     </div>`;
   ov.onclick = e=>{ if(e.target===ov) closePunchQr(); };
   document.body.appendChild(ov);
@@ -2709,7 +2755,7 @@ async function refreshPunchQr(){
     if(!data || !data.ok){
       _pqExpiresAt = 0;
       box.textContent = '表示できません';
-      msg.style.color = '#e05252';
+      msg.style.color = '#C62828';
       msg.textContent = (data && data.code==='not_authenticated')
         ? 'ログインが切れています。ログインし直してください。'
         : 'このアカウントではQRを表示できません(打刻の対象者、または表示の権限がないアカウントです)。';
@@ -2720,14 +2766,14 @@ async function refreshPunchQr(){
     qr.addData(PUNCH_PAGE_URL + '?t=' + encodeURIComponent(data.token));
     qr.make();
     box.innerHTML = qr.createSvgTag({cellSize: 4, margin: 0, scalable: true}).replace('<svg ', '<svg style="width:100%;height:100%;display:block;" ');
-    msg.style.color = '#9ca3af';
+    msg.style.color = '#5C7180';
     msg.textContent = 'QRは30秒ごとに自動で切り替わります';
     _pqExpiresAt = Date.now() + data.expires_in*1000;
     clearTimeout(_pqTimer);
     _pqTimer = setTimeout(refreshPunchQr, Math.max(1500, data.expires_in*1000)); // 切り替わる瞬間に取り直す
   }catch(e){
     console.error(e);
-    msg.style.color = '#e05252';
+    msg.style.color = '#C62828';
     msg.textContent = '通信に失敗しました。再接続しています…';
     clearTimeout(_pqTimer);
     _pqTimer = setTimeout(refreshPunchQr, 4000);
@@ -2745,7 +2791,7 @@ function render(){
   const activeInUse=tables.filter(t=>t.status==='使用中').length;
   const waitingChk=tables.filter(t=>t.status==='会計待ち').length;
 
-  // 売上の集計は店主(owner)・経理(accounting)のみ（店長・一般スタッフには表示しない）
+  // 売上の集計はオーナー(owner)・経理(accounting)のみ（店長・一般スタッフには表示しない）
   const canSeeSales = CURRENT_ROLE==='owner' || CURRENT_ROLE==='accounting';
   const NAV_ALL = STATE.viewOnly ? [
     {k:'sales',l:'📊 売上'},
@@ -2776,7 +2822,7 @@ function render(){
   }
 
   if(STATE.loading){
-    document.getElementById('app').innerHTML=`<div style="min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;"><div class="spinner"></div><div style="color:#9ca3af;font-size:14px;">データ読み込み中…</div></div>`;
+    document.getElementById('app').innerHTML=`<div style="min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;"><div class="spinner"></div><div style="color:#5C7180;font-size:16px;">データ読み込み中…</div></div>`;
     return;
   }
 
@@ -2788,15 +2834,15 @@ function render(){
 
   const header=`<nav>
     <div style="display:flex;align-items:center;gap:10px;">
-      <span style="font-weight:900;font-size:17px;color:#f5a623;flex-shrink:0;">⬡ ${STATE.shop.name||'POS'}</span>
+      <span style="font-weight:900;font-size:17px;color:#0073AD;flex-shrink:0;">⬡ ${STATE.shop.name||'POS'}</span>
       <div style="display:flex;gap:2px;flex-wrap:wrap;">${navBtns}</div>
     </div>
     <div style="display:flex;gap:8px;align-items:center;flex-shrink:0;">
-      ${badge('使用中 '+activeInUse,'#5b8ef5')}
-      ${waitingChk>0?badge('会計待ち '+waitingChk,'#f5a623'):''}
-      ${(!STATE.viewOnly && PUNCH_QR_ALLOWED)?`<button onclick="openPunchQr()" style="background:#22263a;border:1px solid #2e3250;border-radius:8px;color:#e8eaf0;font-size:12px;font-weight:700;padding:6px 10px;" title="スタッフの出退勤の打刻用QRを表示">📲 打刻QR</button>`:''}
-      <button onclick="location.reload()" style="background:none;border:none;color:#9ca3af;font-size:16px;padding:4px 6px;" title="更新">🔄</button>
-      ${!STATE.viewOnly?`<a href="https://yskm10.github.io/pos/home.html" style="color:#9ca3af;font-size:16px;padding:4px 6px;text-decoration:none;" title="ホームへ">🏠</a>`:''}
+      ${badge('使用中 '+activeInUse,'#0072B0')}
+      ${waitingChk>0?badge('会計待ち '+waitingChk,'#0073AD'):''}
+      ${(!STATE.viewOnly && PUNCH_QR_ALLOWED)?`<button onclick="openPunchQr()" style="background:#E3F2FB;border:1px solid #D9E6EF;border-radius:8px;color:#1C2B33;font-size:14px;font-weight:700;padding:6px 10px;" title="スタッフの出退勤の打刻用QRを表示">📲 打刻QR</button>`:''}
+      <button onclick="location.reload()" style="background:none;border:none;color:#5C7180;font-size:16px;padding:4px 6px;" title="更新">🔄</button>
+      ${!STATE.viewOnly?`<a href="https://yskm10.github.io/pos/home.html" style="color:#5C7180;font-size:16px;padding:4px 6px;text-decoration:none;" title="ホームへ">🏠</a>`:''}
     </div>
   </nav>`;
 
@@ -2836,7 +2882,7 @@ function scheduleAutoRefresh(){
 
 function setView(v){
   if(STATE.viewOnly && !['sales','cash'].includes(v)) return;
-  if(v==='sales' && !['owner','accounting'].includes(CURRENT_ROLE)) return; // 売上は店主・経理のみ
+  if(v==='sales' && !['owner','accounting'].includes(CURRENT_ROLE)) return; // 売上はオーナー・経理のみ
   if(CURRENT_ROLE==='accounting' && v!=='sales') return; // 経理は売上タブ以外を操作不可
   if(!['order','checkout'].includes(v))STATE.selId=null;
   STATE.view=v;render();
@@ -2847,7 +2893,7 @@ function setView(v){
 // ═══════════════════════════════════════════
 window.addEventListener('load',async()=>{
   // 閲覧専用リンク(?viewonly=1・ログイン不要)は2026-10-21に廃止。URLに付いていても無視して通常のログインへ進む。
-  // (売上などはログインした店主・経理だけがDB側で読める。残っているSTATE.viewOnly分岐は常にfalseで動かない)
+  // (売上などはログインしたオーナー・経理だけがDB側で読める。残っているSTATE.viewOnly分岐は常にfalseで動かない)
   STATE.viewOnly = false;
 
   const { data:{session} } = await sb.auth.getSession();

@@ -2,63 +2,77 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8"/>
-<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
 <title>出退勤の打刻</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
 <style>
+/* ===== UIトークン v1.1(Issue #2・2026-12-10) home.html等と同一。参考: Airレジ(ライト基調・青アクセント) ===== */
+:root{
+  --bg:#FFFFFF; --card:#F5F9FC; --line:#D9E6EF;
+  --text:#1C2B33; --muted:#5C7180; --sub:#33424D;
+  --accent:#0099E5; --accent-solid:#0073AD; --accent-ink:#0072B0; --accent-bg:#E5F4FC; --on-accent:#FFFFFF;
+  --ok:#1E7D46; --ok-bg:#E6F4EA; --ok-ink:#17653A;
+  --warn:#B97E0E; --warn-bg:#FDF3DC; --warn-ink:#8A5A00;
+  --danger:#C62828; --danger-bg:#FBE9E9; --danger-ink:#C62828;
+  --fs-body:16px; --fs-aux:14px; --fs-num:28px; --fs-title:20px; --lh:1.5;
+  --tap:44px; --tap-main:48px; --pad:16px; --radius:12px;
+  --font:'Noto Sans JP','Hiragino Sans','Hiragino Kaku Gothic ProN','Yu Gothic UI','Yu Gothic',Meiryo,sans-serif;
+}
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
-body{background:#0f1117;font-family:'Helvetica Neue',Arial,'Hiragino Sans','Yu Gothic',sans-serif;color:#e8eaf0;min-height:100vh;}
-input,button{font-family:inherit;font-size:14px;}
+body{background:var(--bg);font-family:var(--font);font-size:var(--fs-body);line-height:var(--lh);color:var(--text);min-height:100vh;}
+input,button{font-family:inherit;font-size:var(--fs-body);}
+button{min-height:var(--tap);}
+input{min-height:var(--tap);}
 button{cursor:pointer;border:none;border-radius:10px;font-weight:700;touch-action:manipulation;}
 .wrap{max-width:480px;margin:0 auto;padding:20px 16px 60px;}
 .header{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px;}
-.header h1{font-size:18px;font-weight:800;}
-.header .sub{color:#9ca3af;font-size:11px;margin-top:2px;}
-.icon-btn{background:none;color:#9ca3af;font-size:18px;padding:6px 8px;text-decoration:none;}
-.card{background:#1a1d2a;border:1px solid #2e3250;border-radius:14px;padding:18px;margin-bottom:14px;}
+.header h1{font-size:var(--fs-title);font-weight:800;}
+.header .sub{color:#5C7180;font-size:14px;margin-top:2px;}
+.icon-btn{background:none;color:var(--muted);font-size:20px;width:var(--tap);height:var(--tap);line-height:var(--tap);text-align:center;padding:0;text-decoration:none;}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:18px;margin-bottom:14px;}
 .field{margin-bottom:12px;}
-.field label{display:block;color:#9ca3af;font-size:11px;margin-bottom:4px;}
-.field input{width:100%;padding:10px;border-radius:8px;border:1px solid #2e3250;background:#0f1117;color:#e8eaf0;}
-.btn-main{width:100%;padding:14px;background:#5b8ef5;color:#fff;font-size:15px;margin-top:6px;}
+.field label{display:block;color:#5C7180;font-size:14px;margin-bottom:4px;}
+.field input{width:100%;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--text);}
+.btn-main{width:100%;min-height:var(--tap-main);padding:14px;background:var(--accent-solid);color:var(--on-accent);font-size:var(--fs-body);margin-top:6px;}
 .btn-main:disabled{opacity:.5;}
 .punch-btn{width:100%;padding:26px 0;font-size:24px;border-radius:16px;color:#fff;}
-.punch-btn.in{background:#2f9e68;}
-.punch-btn.out{background:#d9534f;}
+.punch-btn.in{background:var(--ok);}
+.punch-btn.out{background:var(--danger);}
 .punch-btn:disabled{opacity:.5;}
-.err{color:#e05252;font-size:13px;margin-top:10px;line-height:1.7;}
-.ok{color:#4caf80;font-size:13px;margin-top:10px;line-height:1.7;}
-.note{color:#9ca3af;font-size:12px;line-height:1.8;}
+.err{color:#C62828;font-size:14px;margin-top:10px;line-height:1.7;}
+.ok{color:#1E7D46;font-size:14px;margin-top:10px;line-height:1.7;}
+.note{color:#5C7180;font-size:14px;line-height:1.8;}
 .status{text-align:center;padding:6px 0 14px;}
-.status .label{color:#9ca3af;font-size:12px;}
+.status .label{color:#5C7180;font-size:14px;}
 .status .big{font-size:26px;font-weight:800;margin-top:4px;}
-.status .big.working{color:#4caf80;}
-.status .since{color:#9ca3af;font-size:13px;margin-top:4px;}
-.clock{text-align:center;color:#9ca3af;font-size:12px;margin-bottom:12px;}
+.status .big.working{color:#1E7D46;}
+.status .since{color:#5C7180;font-size:14px;margin-top:4px;}
+.clock{text-align:center;color:#5C7180;font-size:14px;margin-bottom:12px;}
 .done{text-align:center;padding:10px 0;}
 .done .mark{font-size:44px;}
 .done .t{font-size:20px;font-weight:800;margin-top:6px;}
-.sum{display:flex;justify-content:space-between;font-size:13px;color:#9ca3af;margin-bottom:10px;}
-.sum b{color:#e8eaf0;}
-.row{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid #2e3250;font-size:14px;}
+.sum{display:flex;justify-content:space-between;font-size:14px;color:#5C7180;margin-bottom:10px;}
+.sum b{color:#1C2B33;}
+.row{display:flex;align-items:center;gap:10px;min-height:56px;padding:10px 0;border-top:1px solid #D9E6EF;font-size:16px;}
 .row:first-child{border-top:none;}
-.row .d{width:64px;color:#9ca3af;font-size:13px;}
+.row .d{width:64px;color:#5C7180;font-size:14px;}
 .row .t{flex:1;font-variant-numeric:tabular-nums;}
-.row .h{color:#9ca3af;font-size:12px;white-space:nowrap;}
-.tag{display:inline-block;font-size:10px;padding:2px 6px;border-radius:6px;background:#2e3250;color:#9ca3af;margin-left:4px;}
-.tag.warn{background:#4a2020;color:#f08080;}
-.spinner{width:28px;height:28px;border:3px solid #2e3250;border-top-color:#5b8ef5;border-radius:50%;margin:60px auto;animation:spin .8s linear infinite;}
+.row .h{color:#5C7180;font-size:14px;white-space:nowrap;}
+.tag{display:inline-block;font-size:var(--fs-aux);padding:2px 8px;border-radius:6px;background:var(--accent-bg);color:var(--sub);margin-left:4px;}
+.tag.warn{background:var(--danger-bg);color:var(--danger-ink);}
+.spinner{width:28px;height:28px;border:3px solid #D9E6EF;border-top-color:#0072B0;border-radius:50%;margin:60px auto;animation:spin .8s linear infinite;}
 @keyframes spin{to{transform:rotate(360deg);}}
 .tabs{display:flex;gap:6px;margin-bottom:14px;}
-.tabs a{flex:1;text-align:center;padding:10px 4px;border-radius:10px;background:#1a1d2a;border:1px solid #2e3250;color:#9ca3af;font-size:13px;font-weight:700;text-decoration:none;}
-.tabs a.on{background:#5b8ef5;border-color:#5b8ef5;color:#fff;}
-.scan-btn{width:100%;padding:18px 0;font-size:17px;background:#5b8ef5;color:#fff;border-radius:14px;margin-top:6px;}
+.tabs a{flex:1;text-align:center;padding:12px 4px;min-height:var(--tap);border-radius:10px;background:var(--card);border:1px solid var(--line);color:var(--muted);font-size:var(--fs-aux);font-weight:700;text-decoration:none;}
+.tabs a.on{background:var(--accent-solid);border-color:var(--accent-solid);color:var(--on-accent);}
+.scan-btn{width:100%;min-height:var(--tap-main);padding:18px 0;font-size:17px;background:var(--accent-solid);color:var(--on-accent);border-radius:14px;margin-top:6px;}
 .scan-wrap{position:fixed;inset:0;background:#000;z-index:60;display:flex;flex-direction:column;}
 .scan-wrap video{flex:1;width:100%;object-fit:cover;min-height:0;}
-.scan-bar{padding:14px 16px 26px;background:#0f1117;text-align:center;}
-.scan-bar .msg{font-size:14px;color:#e8eaf0;margin-bottom:10px;line-height:1.7;}
-.scan-bar button{background:#22263a;color:#e8eaf0;padding:13px 30px;font-size:15px;}
+.scan-bar{padding:14px 16px 26px;background:#111418;text-align:center;}
+.scan-bar .msg{font-size:var(--fs-body);color:#FFFFFF;margin-bottom:10px;line-height:1.7;}
+.scan-bar button{background:#E3F2FB;color:#1C2B33;padding:13px 30px;font-size:16px;}
 .scan-frame{position:absolute;left:50%;top:40%;width:62vmin;height:62vmin;transform:translate(-50%,-50%);border:3px solid rgba(255,255,255,.85);border-radius:18px;pointer-events:none;box-shadow:0 0 0 100vmax rgba(0,0,0,.35);}
 </style>
 </head>
@@ -180,14 +194,14 @@ async function afterLogin(session) {
     return;
   }
   if (!me) {
-    document.getElementById('app').innerHTML = `<div class="card"><div class="note">このアカウントはまだ従業員として登録されていません。店主に連絡してください。<br>(ログイン中: ${esc(session.user.email)})</div></div>`;
+    document.getElementById('app').innerHTML = `<div class="card"><div class="note">このアカウントはまだ従業員として登録されていません。オーナーに連絡してください。<br>(ログイン中: ${esc(session.user.email)})</div></div>`;
     return;
   }
   document.getElementById('who').textContent = me.name || '';
   // レジのアカウント(QR表示端末に設定されたアカウント)は、打刻の代わりにQRを表示する
   if (me.active && !me.attendance_enabled && me.role !== 'accounting' && me.punch_display) { startQrDisplay(); return; }
   if (!me.active || !me.attendance_enabled) {
-    document.getElementById('app').innerHTML = `<div class="card"><div class="note">このアカウントは、まだ打刻の対象に設定されていません。店主に設定を依頼してください。</div></div>`;
+    document.getElementById('app').innerHTML = `<div class="card"><div class="note">このアカウントは、まだ打刻の対象に設定されていません。オーナーに設定を依頼してください。</div></div>`;
     return;
   }
   await loadRows();
@@ -254,7 +268,7 @@ function render() {
         <div class="h">${r.clock_out ? esc(durText(new Date(r.clock_out) - new Date(r.clock_in))) : ''}</div>
       </div>`;
     }).join('')}
-    <div class="note" style="margin-top:12px;">記録が違うときは、店主に連絡して訂正してもらってください。</div>
+    <div class="note" style="margin-top:12px;">記録が違うときは、オーナーに連絡して訂正してもらってください。</div>
   </div>`;
 
   app.innerHTML = html;
@@ -318,8 +332,8 @@ function startQrDisplay() {
   document.getElementById('app').innerHTML = `<div class="card" style="text-align:center;">
     <div style="font-size:16px;font-weight:800;margin-bottom:6px;">📲 出退勤の打刻</div>
     <div class="note" style="margin-bottom:14px;">スマホのカメラでQRを読み取って、出勤・退勤を打刻してください</div>
-    <div id="qrBox" style="background:#fff;border-radius:12px;padding:14px;width:min(70vw,320px);height:min(70vw,320px);margin:0 auto;display:flex;align-items:center;justify-content:center;color:#6b7280;font-size:13px;">読み込み中…</div>
-    <div style="height:6px;background:#22263a;border-radius:3px;margin:14px auto 6px;max-width:320px;overflow:hidden;"><div id="qrBar" style="height:100%;width:0;background:#5b8ef5;"></div></div>
+    <div id="qrBox" style="background:#fff;border-radius:12px;padding:14px;width:min(70vw,320px);height:min(70vw,320px);margin:0 auto;display:flex;align-items:center;justify-content:center;color:#5C7180;font-size:14px;">読み込み中…</div>
+    <div style="height:6px;background:#E3F2FB;border-radius:3px;margin:14px auto 6px;max-width:320px;overflow:hidden;"><div id="qrBar" style="height:100%;width:0;background:#0072B0;"></div></div>
     <div class="note" id="qrMsg">QRは30秒ごとに自動で切り替わります</div></div>`;
   clearInterval(_qrTick);
   _qrTick = setInterval(() => { const b = document.getElementById('qrBar'); if (!b || !_qrExpiresAt) return; b.style.width = Math.min(100, Math.max(0, _qrExpiresAt - Date.now()) / 30000 * 100) + '%'; }, 250);
@@ -332,7 +346,7 @@ async function refreshQr() {
   try {
     const { data, error } = await sb.rpc('get_punch_token');
     if (error) throw error;
-    if (!data || !data.ok) { _qrExpiresAt = 0; box.textContent = '表示できません'; msg.style.color = '#e05252'; msg.textContent = data && data.code === 'not_authenticated' ? 'ログインが切れています。ログインし直してください。' : 'このアカウントではQRを表示できません。'; return; }
+    if (!data || !data.ok) { _qrExpiresAt = 0; box.textContent = '表示できません'; msg.style.color = '#C62828'; msg.textContent = data && data.code === 'not_authenticated' ? 'ログインが切れています。ログインし直してください。' : 'このアカウントではQRを表示できません。'; return; }
     if (typeof qrcode === 'undefined') throw new Error('QRの部品を読み込めませんでした');
     const qr = qrcode(0, 'M'); qr.addData(PUNCH_PAGE_URL + '?t=' + encodeURIComponent(data.token)); qr.make();
     box.innerHTML = qr.createSvgTag({ cellSize: 4, margin: 0, scalable: true }).replace('<svg ', '<svg style="width:100%;height:100%;display:block;" ');
@@ -340,7 +354,7 @@ async function refreshQr() {
     _qrExpiresAt = Date.now() + data.expires_in * 1000;
     clearTimeout(_qrTimer); _qrTimer = setTimeout(refreshQr, Math.max(1500, data.expires_in * 1000));
   } catch (e) {
-    msg.style.color = '#e05252'; msg.textContent = '通信に失敗しました。再接続しています…';
+    msg.style.color = '#C62828'; msg.textContent = '通信に失敗しました。再接続しています…';
     clearTimeout(_qrTimer); _qrTimer = setTimeout(refreshQr, 4000);
   }
 }
@@ -359,9 +373,9 @@ const ERR_TEXT = {
   token_expired: 'QRの有効期限が切れました。もう一度、レジの画面のQRを読み取ってください。',
   token_invalid: 'このQRは使えません。レジの画面に出ているQRを、もう一度読み取ってください。',
   not_authenticated: 'ログインが切れています。ログインしてから、もう一度QRを読み取ってください。',
-  not_enabled: 'このアカウントは、まだ打刻の対象に設定されていません。店主に連絡してください。',
+  not_enabled: 'このアカウントは、まだ打刻の対象に設定されていません。オーナーに連絡してください。',
   already_in: 'すでに出勤の打刻がされています。',
-  not_in: '出勤の記録が見つかりません(18時間以内に出勤の打刻がありません)。店主に連絡して訂正してもらってください。',
+  not_in: '出勤の記録が見つかりません(18時間以内に出勤の打刻がありません)。オーナーに連絡して訂正してもらってください。',
   bad_request: '打刻に失敗しました。もう一度お試しください。',
 };
 
