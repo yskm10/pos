@@ -8,52 +8,55 @@
 <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@500;700&family=Noto+Sans+JP:wght@400;500;700&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
+/* ===== UIトークン v1.1(Issue #2・2026-12-10) home.html等と同一。参考: Airレジ(ライト基調・青アクセント) ===== */
+:root{
+  --bg:#FFFFFF; --card:#F5F9FC; --line:#D9E6EF;
+  --text:#1C2B33; --muted:#5C7180; --sub:#33424D;
+  --accent:#0099E5; --accent-solid:#0073AD; --accent-ink:#0072B0; --accent-bg:#E5F4FC; --on-accent:#FFFFFF;
+  --ok:#1E7D46; --ok-bg:#E6F4EA; --ok-ink:#17653A;
+  --warn:#B97E0E; --warn-bg:#FDF3DC; --warn-ink:#8A5A00;
+  --danger:#C62828; --danger-bg:#FBE9E9; --danger-ink:#C62828;
+  --fs-body:16px; --fs-aux:14px; --fs-num:28px; --fs-title:20px; --lh:1.5;
+  --tap:44px; --tap-main:48px; --pad:16px; --radius:12px;
+  --font:'Noto Sans JP','Hiragino Sans','Hiragino Kaku Gothic ProN','Yu Gothic UI','Yu Gothic',Meiryo,sans-serif;
+}
   :root{
-    --paper:#F3EEE0;
-    --paper-dark:#E8E1CC;
-    --ink:#1C2333;
-    --ink-soft:#5B5546;
-    --stamp:#A82C2C;
-    --stamp-dark:#7E1F1F;
-    --sage:#4A6B5A;
-    --line:#D8D0B8;
-    --white:#FBF9F3;
+    --paper:#FFFFFF;
+    --paper-dark:#E3F2FB;
+    --ink:#1C2B33;
+    --ink-soft:#5C7180;
+    --stamp:#C62828;
+    --stamp-dark:#9E1F1F;
+    --sage:#17653A;
+    --white:#F5F9FC;
   }
   *{box-sizing:border-box;}
   body{
     margin:0;
     background:
-      radial-gradient(ellipse at top, #FAF7EC 0%, var(--paper) 60%);
+      var(--bg);
     color:var(--ink);
-    font-family:'Noto Sans JP',sans-serif;
+    font-family:var(--font); font-size:var(--fs-body); line-height:var(--lh);
     min-height:100vh;
     padding-bottom:60px;
   }
   .roll{
-    background:var(--ink);
-    color:var(--paper);
+    background:var(--bg);
+    color:var(--text);
+    border-bottom:1px solid var(--line);
     padding:28px 20px 22px;
     text-align:center;
     position:relative;
   }
-  .roll::after{
-    content:"";
-    position:absolute;
-    left:0;right:0;bottom:-10px;
-    height:20px;
-    background:var(--ink);
-    clip-path:polygon(0 0,4% 100%,8% 0,12% 100%,16% 0,20% 100%,24% 0,28% 100%,32% 0,36% 100%,40% 0,44% 100%,48% 0,52% 100%,56% 0,60% 100%,64% 0,68% 100%,72% 0,76% 100%,80% 0,84% 100%,88% 0,92% 100%,96% 0,100% 100%);
-  }
   .roll h1{
-    font-family:'Shippori Mincho',serif;
-    font-size:26px;
+    font-size:var(--fs-title);
     letter-spacing:0.15em;
     margin:0 0 4px;
     font-weight:700;
   }
   .roll p{
     margin:0;
-    font-size:11px;
+    font-size:14px;
     letter-spacing:0.1em;
     opacity:0.6;
     font-family:'JetBrains Mono',monospace;
@@ -62,17 +65,18 @@
     display:flex;
     justify-content:center;
     gap:0;
-    margin:30px auto 20px;
-    max-width:420px;
+    margin:20px auto;
+    max-width:560px;
     padding:0 16px;
   }
   .tab{
     flex:1;
     text-align:center;
     padding:10px 0;
-    font-size:14px;
+    min-height:var(--tap-main);
+    font-size:var(--fs-aux);
     font-weight:700;
-    letter-spacing:0.1em;
+    letter-spacing:0;
     color:var(--ink-soft);
     border-bottom:2px solid var(--line);
     cursor:pointer;
@@ -80,8 +84,8 @@
     font-family:'Noto Sans JP',sans-serif;
   }
   .tab.active{
-    color:var(--stamp);
-    border-bottom:2px solid var(--stamp);
+    color:var(--accent-ink);
+    border-bottom:3px solid var(--accent-solid);
   }
   .wrap{max-width:460px;margin:0 auto;padding:0 16px;}
   .panel{display:none;}
@@ -89,67 +93,68 @@
 
   .slot{
     border:2px dashed var(--line);
-    border-radius:6px;
-    background:var(--white);
+    border-radius:var(--radius);
+    background:var(--card);
     text-align:center;
     padding:34px 16px;
     cursor:pointer;
     transition:border-color .2s;
   }
-  .slot:hover{border-color:var(--stamp);}
+  .slot:hover{border-color:var(--accent);}
   .slot svg{width:34px;height:34px;stroke:var(--ink-soft);margin-bottom:10px;}
-  .slot p{margin:0;font-size:13px;color:var(--ink-soft);letter-spacing:.05em;}
+  .slot p{margin:0;font-size:14px;color:var(--ink-soft);letter-spacing:.05em;}
   #fileInput{display:none;}
 
   .preview-card{
     background:var(--white);
-    border-radius:2px;
+    border-radius:var(--radius);
     padding:16px;
     margin-top:16px;
     box-shadow:0 1px 3px rgba(0,0,0,.08);
   }
-  .preview-card img{width:100%;border-radius:2px;display:block;max-height:220px;object-fit:cover;}
+  .preview-card img{width:100%;border-radius:var(--radius);display:block;max-height:220px;object-fit:cover;}
 
   .btn{
     display:block;
     width:100%;
+    min-height:var(--tap-main);
     padding:13px;
     border:none;
-    border-radius:2px;
+    border-radius:var(--radius);
     font-family:'Noto Sans JP',sans-serif;
     font-weight:700;
-    font-size:14px;
+    font-size:var(--fs-body);
     letter-spacing:.08em;
     cursor:pointer;
     margin-top:12px;
   }
-  .btn-primary{background:var(--ink);color:var(--paper);}
+  .btn-primary{background:var(--accent-solid);color:var(--on-accent);}
   .btn-primary:disabled{opacity:.4;cursor:default;}
-  .btn-stamp{background:var(--stamp);color:var(--white);}
+  .btn-stamp{background:var(--accent-solid);color:var(--on-accent);}
   .btn-ghost{background:none;color:var(--ink-soft);border:1px solid var(--line);}
 
   .field{margin-top:14px;}
   .field label{
-    display:block;font-size:11px;color:var(--ink-soft);
+    display:block;font-size:14px;color:var(--ink-soft);
     letter-spacing:.1em;margin-bottom:4px;font-weight:700;
   }
   .field input,.field select{
-    width:100%;padding:10px;border:1px solid var(--line);
-    border-radius:2px;font-size:14px;background:var(--white);
+    width:100%;min-height:var(--tap);padding:10px 12px;border:1px solid var(--line);
+    border-radius:10px;font-size:var(--fs-body);background:var(--bg);
     font-family:'JetBrains Mono',monospace;color:var(--ink);
   }
   .field select{font-family:'Noto Sans JP',sans-serif;}
   .field .learned{
-    font-size:10px;color:var(--sage);margin-top:3px;font-family:'Noto Sans JP',sans-serif;
+    font-size:14px;color:var(--sage);margin-top:3px;font-family:'Noto Sans JP',sans-serif;
   }
   .row2{display:flex;gap:10px;}
   .row2 .field{flex:1;}
   .paytoggle{display:flex;gap:8px;margin-top:6px;}
   .paytoggle button{
-    flex:1;padding:9px;border:1px solid var(--line);background:var(--white);
-    border-radius:2px;font-size:13px;cursor:pointer;font-family:'Noto Sans JP',sans-serif;
+    flex:1;min-height:var(--tap);padding:9px;border:1px solid var(--line);background:var(--bg);
+    border-radius:10px;font-size:var(--fs-aux);cursor:pointer;font-family:'Noto Sans JP',sans-serif;
   }
-  .paytoggle button.sel{background:var(--ink);color:var(--paper);border-color:var(--ink);}
+  .paytoggle button.sel{background:var(--accent-solid);color:var(--on-accent);border-color:var(--accent-solid);}
 
   .receipt{
     background:var(--white);
@@ -160,10 +165,10 @@
     clip-path:polygon(0 0,100% 0,100% 96%,97% 100%,94% 96%,91% 100%,88% 96%,85% 100%,82% 96%,79% 100%,76% 96%,73% 100%,70% 96%,67% 100%,64% 96%,61% 100%,58% 96%,55% 100%,52% 96%,49% 100%,46% 96%,43% 100%,40% 96%,37% 100%,34% 96%,31% 100%,28% 96%,25% 100%,22% 96%,19% 100%,16% 96%,13% 100%,10% 96%,7% 100%,4% 96%,0 100%);
   }
   .receipt-top{display:flex;justify-content:space-between;align-items:flex-start;}
-  .receipt-date{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--ink-soft);}
-  .receipt-vendor{font-weight:700;font-size:15px;margin:2px 0 6px;}
+  .receipt-date{font-family:'JetBrains Mono',monospace;font-size:14px;color:var(--ink-soft);}
+  .receipt-vendor{font-weight:700;font-size:16px;margin:2px 0 6px;}
   .receipt-cat{
-    display:inline-block;font-size:11px;background:var(--paper-dark);
+    display:inline-block;font-size:14px;background:var(--paper-dark);
     padding:2px 8px;border-radius:10px;color:var(--ink-soft);letter-spacing:.05em;
   }
   .receipt-amount{
@@ -172,55 +177,55 @@
   }
   .stamp-mark{
     position:absolute;top:10px;right:14px;
-    width:38px;height:38px;border:2px solid var(--stamp);
+    width:48px;height:48px;border:2px solid var(--stamp);
     border-radius:50%;color:var(--stamp);
     display:flex;align-items:center;justify-content:center;
-    font-size:11px;font-weight:700;transform:rotate(-12deg);
+    font-size:14px;font-weight:700;transform:rotate(-12deg);
     opacity:.85;letter-spacing:.02em;
   }
-  .receipt-pay{font-size:10px;color:var(--ink-soft);margin-top:2px;}
+  .receipt-pay{font-size:14px;color:var(--ink-soft);margin-top:2px;}
 
-  .empty{text-align:center;color:var(--ink-soft);font-size:13px;padding:40px 10px;line-height:1.8;}
+  .empty{text-align:center;color:var(--ink-soft);font-size:14px;padding:40px 10px;line-height:1.8;}
 
   .month-select{
     display:flex;align-items:center;justify-content:center;gap:14px;margin:6px 0 18px;
   }
   .month-select button{background:none;border:none;font-size:18px;color:var(--ink-soft);cursor:pointer;}
-  .month-select span{font-family:'JetBrains Mono',monospace;font-weight:700;font-size:15px;letter-spacing:.05em;}
+  .month-select span{font-family:'JetBrains Mono',monospace;font-weight:700;font-size:16px;letter-spacing:.05em;}
 
   .sum-block{background:var(--white);padding:14px 16px;margin-bottom:14px;box-shadow:0 1px 3px rgba(0,0,0,.06);}
-  .sum-title{font-size:11px;color:var(--ink-soft);letter-spacing:.1em;margin-bottom:8px;font-weight:700;}
-  .sum-row{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line);font-size:13px;}
+  .sum-title{font-size:14px;color:var(--ink-soft);letter-spacing:.1em;margin-bottom:8px;font-weight:700;}
+  .sum-row{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line);font-size:14px;}
   .sum-row:last-child{border-bottom:none;}
   .sum-row span:last-child{font-family:'JetBrains Mono',monospace;font-weight:600;}
-  .sum-total{display:flex;justify-content:space-between;padding-top:10px;margin-top:4px;border-top:2px solid var(--ink);font-weight:700;font-size:15px;}
+  .sum-total{display:flex;justify-content:space-between;padding-top:10px;margin-top:4px;border-top:2px solid var(--ink);font-weight:700;font-size:16px;}
   .sum-total span:last-child{font-family:'JetBrains Mono',monospace;}
 
   .sum-row-3{
     display:grid;grid-template-columns:1.2fr 0.9fr 0.9fr 0.9fr 0.9fr;
-    gap:4px;padding:7px 0;border-bottom:1px solid var(--line);font-size:12px;
+    gap:4px;padding:7px 0;border-bottom:1px solid var(--line);font-size:14px;
   }
   .sum-row-3:last-child{border-bottom:none;}
-  .sum-row-3 span:not(:first-child){text-align:right;font-family:'JetBrains Mono',monospace;font-size:11px;}
+  .sum-row-3 span:not(:first-child){text-align:right;font-family:'JetBrains Mono',monospace;font-size:14px;}
   .sum-row-3-head{
-    font-size:10px;color:var(--ink-soft);letter-spacing:.05em;font-weight:700;
+    font-size:14px;color:var(--ink-soft);letter-spacing:.05em;font-weight:700;
     border-bottom:2px solid var(--ink);padding-bottom:6px;
   }
   .sum-row-3-head span:not(:first-child){font-family:'Noto Sans JP',sans-serif;}
   .sum-row-3-total{
-    border-top:2px solid var(--ink);border-bottom:none;margin-top:2px;padding-top:9px;font-weight:700;font-size:13px;
+    border-top:2px solid var(--ink);border-bottom:none;margin-top:2px;padding-top:9px;font-weight:700;font-size:14px;
   }
-  .sum-row-3-total span:not(:first-child){font-size:12px;}
+  .sum-row-3-total span:not(:first-child){font-size:14px;}
 
   .toast{
     position:fixed;bottom:20px;left:50%;transform:translateX(-50%);
-    background:var(--ink);color:var(--paper);padding:10px 20px;
-    border-radius:20px;font-size:13px;box-shadow:0 3px 10px rgba(0,0,0,.2);
+    background:var(--text);color:#FFFFFF;padding:12px 20px;
+    border-radius:20px;font-size:14px;box-shadow:0 3px 10px rgba(0,0,0,.2);
     opacity:0;transition:opacity .3s;pointer-events:none;z-index:50;
   }
   .toast.show{opacity:1;}
-  .loading{text-align:center;padding:16px;font-size:12px;color:var(--ink-soft);font-family:'JetBrains Mono',monospace;}
-  .err{color:var(--stamp);font-size:12px;margin-top:8px;}
+  .loading{text-align:center;padding:16px;font-size:14px;color:var(--ink-soft);font-family:'JetBrains Mono',monospace;}
+  .err{color:var(--stamp);font-size:14px;margin-top:8px;}
 
   .login-screen{
     position:fixed;inset:0;background:var(--paper);z-index:200;
@@ -231,13 +236,13 @@
     box-shadow:0 2px 12px rgba(0,0,0,.1);text-align:center;
   }
   .login-card h2{
-    font-family:'Shippori Mincho',serif;font-size:20px;margin:0 0 4px;letter-spacing:.1em;
+    font-size:var(--fs-title);margin:0 0 4px;letter-spacing:.1em;
   }
-  .login-card p{font-size:11px;color:var(--ink-soft);margin:0 0 20px;font-family:'JetBrains Mono',monospace;}
+  .login-card p{font-size:14px;color:var(--ink-soft);margin:0 0 20px;font-family:'JetBrains Mono',monospace;}
   .login-card .field{text-align:left;}
   .logout-btn{
     position:absolute;top:14px;right:14px;background:none;border:none;
-    color:var(--paper);opacity:.85;font-size:18px;cursor:pointer;letter-spacing:.05em;text-decoration:none;padding:4px 6px;
+    color:var(--muted);font-size:20px;width:var(--tap);height:var(--tap);line-height:var(--tap);text-align:center;cursor:pointer;letter-spacing:.05em;text-decoration:none;padding:4px 6px;
     font-family:'Noto Sans JP',sans-serif;
   }
 </style>
@@ -311,9 +316,9 @@
     </div>
     <div class="field">
       <label>明細CSVを貼り付け、またはファイルを選択(CSV/PDF対応)</label>
-      <textarea id="csvText" rows="5" style="width:100%;font-family:'JetBrains Mono',monospace;font-size:12px;padding:8px;border:1px solid var(--line);border-radius:2px;background:var(--white);"></textarea>
-      <input type="file" id="csvFile" accept=".csv,.pdf,text/csv,application/pdf" style="margin-top:8px;font-size:12px;">
-      <div style="font-size:11px;color:var(--ink-soft);margin-top:4px;">PDFはAIが自動抽出します(複数回に分けて取得するため長い明細にも対応)</div>
+      <textarea id="csvText" rows="5" style="width:100%;font-family:'JetBrains Mono',monospace;font-size:14px;padding:8px;border:1px solid var(--line);border-radius:var(--radius);background:var(--white);"></textarea>
+      <input type="file" id="csvFile" accept=".csv,.pdf,text/csv,application/pdf" style="margin-top:8px;font-size:14px;">
+      <div style="font-size:14px;color:var(--ink-soft);margin-top:4px;">PDFはAIが自動抽出します(複数回に分けて取得するため長い明細にも対応)</div>
     </div>
     <button class="btn btn-primary" onclick="parseImport()">明細を読み込む</button>
     <div id="importMapArea"></div>
@@ -336,7 +341,7 @@
 
   <!-- 預り金パネル -->
   <div class="panel" id="panel-deposit">
-    <div class="note-line" style="font-size:12px;color:var(--ink-soft);margin-bottom:10px;">コンペ参加費など、あとで精算するお金です。受け取った分(入金)と、支払った分(科目が「預り金」の経費)をコンペ名ごとに比べて、残りを出します。</div>
+    <div class="note-line" style="font-size:14px;color:var(--ink-soft);margin-bottom:10px;">コンペ参加費など、あとで精算するお金です。受け取った分(入金)と、支払った分(科目が「預り金」の経費)をコンペ名ごとに比べて、残りを出します。</div>
     <button class="btn btn-primary" onclick="openDepositForm()">預り金の入金を記録</button>
     <div id="depositFormArea"></div>
     <div id="depositArea" style="margin-top:14px;"></div>
@@ -407,7 +412,7 @@ function showLogin(){
   document.getElementById('mainWrap').style.display = 'none';
 }
 
-// 経費帳を使えるのは、店主・経理のみ(店長・一般スタッフ・レジ端末は入れない)
+// 経費帳を使えるのは、オーナー・経理のみ(店長・一般スタッフ・レジ端末は入れない)
 async function canUseExpense(){
   try{
     const { data:{session} } = await sb.auth.getSession();
@@ -424,7 +429,7 @@ function showNoAccess(){
   if(!el){
     el = document.createElement('div'); el.id = 'noAccess';
     el.style.cssText = 'max-width:420px;margin:80px auto;padding:24px;text-align:center;color:#e8eaf0;line-height:1.7;';
-    el.innerHTML = '<div style="font-size:40px">🔒</div><div style="font-weight:700;font-size:17px;margin:8px 0">この画面を使える権限がありません</div><div style="font-size:13px;color:#9ca3af;margin-bottom:16px">経費帳は、店主・経理のみ使えます。</div><a href="./home.html" style="color:#6ea8ff">ホームへ戻る</a>';
+    el.innerHTML = '<div style="font-size:40px">🔒</div><div style="font-weight:700;font-size:17px;margin:8px 0">この画面を使える権限がありません</div><div style="font-size:14px;color:#5C7180;margin-bottom:16px">経費帳は、オーナー・経理のみ使えます。</div><a href="./home.html" style="color:#0072B0">ホームへ戻る</a>';
     document.body.appendChild(el);
   }
   el.style.display = 'block';
@@ -690,7 +695,7 @@ let multiReceiptExtract = [];
 function renderReceiptForms(receipts){
   multiReceiptExtract = receipts;
   const headerNote = receipts.length>1
-    ? `<div style="font-size:12px;color:var(--sage);margin-bottom:10px;">🧾 ${receipts.length}件のレシートを検出しました。内容を確認してください(不要な項目はチェックを外せます)</div>`
+    ? `<div style="font-size:14px;color:var(--sage);margin-bottom:10px;">🧾 ${receipts.length}件のレシートを検出しました。内容を確認してください(不要な項目はチェックを外せます)</div>`
     : '';
   const cards = receipts.map((ex, i)=>{
     const learnedCat = guessCat(ex.vendor);
@@ -699,10 +704,10 @@ function renderReceiptForms(receipts){
     <div class="preview-card">
       ${receipts.length>1 ? `
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-        <label style="display:flex;align-items:center;gap:6px;font-size:12px;color:var(--ink-soft);">
+        <label style="display:flex;align-items:center;gap:6px;font-size:14px;color:var(--ink-soft);">
           <input type="checkbox" id="r-include-${i}" checked> 登録する
         </label>
-        <span style="font-size:11px;color:var(--ink-soft);">${i+1}件目 / ${receipts.length}件</span>
+        <span style="font-size:14px;color:var(--ink-soft);">${i+1}件目 / ${receipts.length}件</span>
       </div>` : `<input type="checkbox" id="r-include-${i}" checked style="display:none;">`}
       <div class="row2">
         <div class="field"><label>日付</label><input type="date" id="r-date-${i}" value="${ex.date||''}"></div>
@@ -761,11 +766,11 @@ function renderDeposits(){
   const unset = outs.filter(e=>!e.groupName);
   if(unset.length){
     html += `<div class="sum-block"><div class="sum-title">コンペ名が未設定の預り金(支出)</div>` + unset.map(e=>`
-      <div style="padding:8px 0;border-bottom:1px solid var(--line);font-size:13px;">
+      <div style="padding:8px 0;border-bottom:1px solid var(--line);font-size:14px;">
         <div style="display:flex;justify-content:space-between;"><span>${e.date} ${escapeHtml(e.vendor)}</span><b>${yen(e.amount)}</b></div>
         <div style="display:flex;gap:6px;margin-top:6px;">
-          <input list="depGroups" id="grp-${e.id}" placeholder="コンペ名" style="flex:1;padding:6px;border:1px solid var(--line);font-size:13px;">
-          <button class="btn btn-stamp" style="width:auto;padding:6px 14px;margin-top:0;font-size:12px;" onclick="setExpenseGroup('${e.id}')">設定</button>
+          <input list="depGroups" id="grp-${e.id}" placeholder="コンペ名" style="flex:1;padding:6px;border:1px solid var(--line);font-size:14px;">
+          <button class="btn btn-stamp" style="width:auto;padding:6px 14px;margin-top:0;font-size:14px;" onclick="setExpenseGroup('${e.id}')">設定</button>
         </div></div>`).join('') + `</div>`;
   }
   if(names.length===0 && !unset.length){
@@ -780,13 +785,13 @@ function renderDeposits(){
       <div class="sum-row"><span>入金(受け取った分)</span><span>${yen(inSum)}</span></div>
       <div class="sum-row"><span>支出(支払った分)</span><span>${yen(outSum)}</span></div>
       <div class="sum-row" style="font-weight:700;"><span>残り</span><span>${rest<0?'-':''}${yen(Math.abs(rest))}</span></div>
-      <div style="font-size:12px;color:${rest===0?'var(--sage)':'var(--stamp)'};margin:4px 0 8px;">${restLabel}</div>
-      ${ins.map(d=>`<div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;padding:4px 0;border-top:1px dashed var(--line);">
+      <div style="font-size:14px;color:${rest===0?'var(--sage)':'var(--stamp)'};margin:4px 0 8px;">${restLabel}</div>
+      ${ins.map(d=>`<div style="display:flex;justify-content:space-between;align-items:center;font-size:14px;padding:4px 0;border-top:1px dashed var(--line);">
         <span>入金 ${d.date}${d.memo?' ・ '+escapeHtml(d.memo):''}</span>
-        <span>${yen(d.amount)} <button class="btn btn-ghost" style="width:auto;padding:2px 8px;margin:0 0 0 6px;font-size:11px;color:var(--stamp);border-color:var(--stamp);" onclick="deleteDeposit('${d.id}')">削除</button></span></div>`).join('')}
-      ${ex.map(e=>`<div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;padding:4px 0;border-top:1px dashed var(--line);">
+        <span>${yen(d.amount)} <button class="btn btn-ghost" style="width:auto;padding:2px 8px;margin:0 0 0 6px;font-size:14px;color:var(--stamp);border-color:var(--stamp);" onclick="deleteDeposit('${d.id}')">削除</button></span></div>`).join('')}
+      ${ex.map(e=>`<div style="display:flex;justify-content:space-between;align-items:center;font-size:14px;padding:4px 0;border-top:1px dashed var(--line);">
         <span>支出 ${e.date} ${escapeHtml(e.vendor)}</span>
-        <span>${yen(e.amount)} <button class="btn btn-ghost" style="width:auto;padding:2px 8px;margin:0 0 0 6px;font-size:11px;" onclick="clearExpenseGroup('${e.id}')">コンペ名を外す</button></span></div>`).join('')}
+        <span>${yen(e.amount)} <button class="btn btn-ghost" style="width:auto;padding:2px 8px;margin:0 0 0 6px;font-size:14px;" onclick="clearExpenseGroup('${e.id}')">コンペ名を外す</button></span></div>`).join('')}
     </div>`;
   });
   html += `<datalist id="depGroups">${names.map(n=>`<option value="${escapeHtml(n)}">`).join('')}</datalist>`;
@@ -1023,7 +1028,7 @@ function openCountForm(){
       <div class="sum-title">月末の実査</div>
       <div class="field"><label>実査日(この日までの記録と突き合わせます)</label><input type="date" id="count-date" value="${new Date().toISOString().slice(0,10)}" oninput="updateCountDiff()"></div>
       <div class="field"><label>実際の現金額</label><input type="number" id="count-actual" inputmode="numeric" oninput="updateCountDiff()"></div>
-      <div id="countDiffArea" style="margin:10px 0;font-size:13px;"></div>
+      <div id="countDiffArea" style="margin:10px 0;font-size:14px;"></div>
       <button class="btn btn-stamp" id="countSubmitBtn" onclick="submitCountAdjust()" disabled>差異を調整として記録</button>
       <button class="btn btn-ghost" onclick="document.getElementById('pettyFormArea').innerHTML=''">キャンセル</button>
     </div>`;
@@ -1112,12 +1117,12 @@ function renderPettyCash(){
       <div class="receipt-top">
         <div>
           <div class="receipt-date">${r.date} ・ ${label}</div>
-          <div class="receipt-vendor" style="font-size:13px;">${desc || '-'}</div>
-          <button class="btn btn-ghost" style="width:auto;padding:4px 10px;margin-top:6px;font-size:10px;color:var(--stamp);border-color:var(--stamp);" onclick="deletePettyCash('${r.id}', ${r.linked_expense_id ? `'${r.linked_expense_id}'` : 'null'}, ${!!r.has_receipt})">削除</button>
+          <div class="receipt-vendor" style="font-size:14px;">${desc || '-'}</div>
+          <button class="btn btn-ghost" style="width:auto;padding:4px 10px;margin-top:6px;font-size:14px;color:var(--stamp);border-color:var(--stamp);" onclick="deletePettyCash('${r.id}', ${r.linked_expense_id ? `'${r.linked_expense_id}'` : 'null'}, ${!!r.has_receipt})">削除</button>
         </div>
         <div style="text-align:right;">
           <div class="receipt-amount" style="color:${isIn ? 'var(--sage)' : 'var(--stamp)'};font-size:16px;">${isIn?'+':'-'}¥${Number(r.amount).toLocaleString()}</div>
-          <div style="font-size:10px;color:var(--ink-soft);margin-top:2px;">残高 ¥${r.balance.toLocaleString()}</div>
+          <div style="font-size:14px;color:var(--ink-soft);margin-top:2px;">残高 ¥${r.balance.toLocaleString()}</div>
         </div>
       </div>
     </div>`;
@@ -1164,8 +1169,8 @@ function renderList(){
           <span class="receipt-cat">${e.category}</span>
           <div class="receipt-pay">${e.payment}${e.memo ? ' ・ '+escapeHtml(e.memo) : ''}</div>
           <div style="margin-top:6px;display:flex;gap:6px;">
-            ${e.hasReceipt ? `<button class="btn btn-ghost" style="width:auto;padding:5px 12px;margin-top:0;font-size:11px;" onclick="viewReceipt('${e.id}')">レシート画像を見る</button>` : ''}
-            <button class="btn btn-ghost" style="width:auto;padding:5px 12px;margin-top:0;font-size:11px;color:var(--stamp);border-color:var(--stamp);" onclick="deleteExpense('${e.id}', ${e.hasReceipt})">削除</button>
+            ${e.hasReceipt ? `<button class="btn btn-ghost" style="width:auto;padding:5px 12px;margin-top:0;font-size:14px;" onclick="viewReceipt('${e.id}')">レシート画像を見る</button>` : ''}
+            <button class="btn btn-ghost" style="width:auto;padding:5px 12px;margin-top:0;font-size:14px;color:var(--stamp);border-color:var(--stamp);" onclick="deleteExpense('${e.id}', ${e.hasReceipt})">削除</button>
           </div>
         </div>
         <div class="receipt-amount">¥${e.amount.toLocaleString()}</div>
@@ -1398,7 +1403,7 @@ async function analyzePdfStatement2(base64){
       checked: importCardType==='corp'
     })).filter(r=>r.amount && r.vendor);
     document.getElementById('importMapArea').innerHTML =
-      `<div style="font-size:11px;color:var(--ink-soft);margin-bottom:8px;">PDFから${currentImportRows.length}件の取引を読み取りました。金額・日付をご確認ください。</div>`;
+      `<div style="font-size:14px;color:var(--ink-soft);margin-bottom:8px;">PDFから${currentImportRows.length}件の取引を読み取りました。金額・日付をご確認ください。</div>`;
     renderImportPreview();
   }catch(err){
     console.error('pdf analyze error', err);
@@ -1510,7 +1515,7 @@ function buildImportPreview(){
   const skipped = rawCount - currentImportRows.length;
   if(skipped>0){
     document.getElementById('importMapArea').insertAdjacentHTML('beforeend',
-      `<div style="font-size:11px;color:var(--ink-soft);margin-top:6px;">${skipped}行は集計行・異常値・列数不一致として除外しました</div>`);
+      `<div style="font-size:14px;color:var(--ink-soft);margin-top:6px;">${skipped}行は集計行・異常値・列数不一致として除外しました</div>`);
   }
   renderImportPreview();
 }
@@ -1529,12 +1534,12 @@ function renderImportPreview(){
         <div class="sum-row" style="align-items:center;">
           <span style="display:flex;align-items:center;gap:8px;">
             <input type="checkbox" ${r.checked?'checked':''} onchange="toggleImportRow(${i}, this.checked)">
-            <span>${r.date || '<span style="color:var(--stamp);font-size:11px;">日付要確認</span>'} ${escapeHtml(r.vendor)}</span>
+            <span>${r.date || '<span style="color:var(--stamp);font-size:14px;">日付要確認</span>'} ${escapeHtml(r.vendor)}</span>
           </span>
           <span>¥${r.amount.toLocaleString()}</span>
         </div>
         <div style="padding:2px 0 10px 26px;">
-          <select onchange="updateImportCategory(${i}, this.value)" style="font-size:12px;padding:4px;font-family:'Noto Sans JP',sans-serif;">
+          <select onchange="updateImportCategory(${i}, this.value)" style="font-size:14px;padding:4px;font-family:'Noto Sans JP',sans-serif;">
             ${CATEGORIES.map(c=>`<option value="${c}" ${c===r.category?'selected':''}>${c}</option>`).join('')}
           </select>
         </div>
