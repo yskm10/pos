@@ -2,73 +2,87 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8"/>
-<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
 <title>勤怠管理</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
+/* ===== UIトークン v1.1(Issue #2・2026-12-10) home.html等と同一。参考: Airレジ(ライト基調・青アクセント) ===== */
+:root{
+  --bg:#FFFFFF; --card:#F5F9FC; --line:#D9E6EF;
+  --text:#1C2B33; --muted:#5C7180; --sub:#33424D;
+  --accent:#0099E5; --accent-solid:#0073AD; --accent-ink:#0072B0; --accent-bg:#E5F4FC; --on-accent:#FFFFFF;
+  --ok:#1E7D46; --ok-bg:#E6F4EA; --ok-ink:#17653A;
+  --warn:#B97E0E; --warn-bg:#FDF3DC; --warn-ink:#8A5A00;
+  --danger:#C62828; --danger-bg:#FBE9E9; --danger-ink:#C62828;
+  --fs-body:16px; --fs-aux:14px; --fs-num:28px; --fs-title:20px; --lh:1.5;
+  --tap:44px; --tap-main:48px; --pad:16px; --radius:12px;
+  --font:'Noto Sans JP','Hiragino Sans','Hiragino Kaku Gothic ProN','Yu Gothic UI','Yu Gothic',Meiryo,sans-serif;
+}
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
-body{background:#0f1117;font-family:'Helvetica Neue',Arial,'Hiragino Sans','Yu Gothic',sans-serif;color:#e8eaf0;min-height:100vh;}
-input,button,select{font-family:inherit;font-size:14px;}
+body{background:var(--bg);font-family:var(--font);font-size:var(--fs-body);line-height:var(--lh);color:var(--text);min-height:100vh;}
+input,button,select{font-family:inherit;font-size:var(--fs-body);}
+button{min-height:var(--tap);}
+input,select{min-height:var(--tap);}
 button{cursor:pointer;border:none;border-radius:10px;font-weight:700;touch-action:manipulation;}
 .wrap{max-width:560px;margin:0 auto;padding:16px 14px 80px;}
 .header{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;}
-.header h1{font-size:18px;font-weight:800;}
-.icon-btn{background:none;color:#9ca3af;font-size:18px;padding:6px 8px;text-decoration:none;}
-.card{background:#1a1d2a;border:1px solid #2e3250;border-radius:14px;padding:14px;margin-bottom:12px;}
-.note{color:#9ca3af;font-size:12px;line-height:1.8;}
-.err{color:#e05252;font-size:13px;margin-top:8px;line-height:1.7;}
+.header h1{font-size:var(--fs-title);font-weight:800;}
+.icon-btn{background:none;color:var(--muted);font-size:20px;width:var(--tap);height:var(--tap);min-height:var(--tap);padding:0;line-height:var(--tap);text-align:center;text-decoration:none;}
+.card{background:#F5F9FC;border:1px solid #D9E6EF;border-radius:14px;padding:14px;margin-bottom:12px;}
+.note{color:#5C7180;font-size:14px;line-height:1.8;}
+.err{color:#C62828;font-size:14px;margin-top:8px;line-height:1.7;}
 .month-nav{display:flex;align-items:center;justify-content:center;gap:14px;margin-bottom:10px;}
-.month-nav button{background:#22263a;color:#e8eaf0;width:36px;height:36px;border-radius:50%;font-size:16px;}
+.month-nav button{background:var(--accent-bg);color:var(--text);width:var(--tap);height:var(--tap);min-height:var(--tap);border-radius:50%;font-size:16px;}
 .month-nav button:disabled{opacity:.3;}
 .month-nav .label{font-size:16px;font-weight:800;min-width:110px;text-align:center;}
-select.staff{width:100%;padding:10px;border-radius:10px;border:1px solid #2e3250;background:#1a1d2a;color:#e8eaf0;margin-bottom:10px;}
+select.staff{width:100%;padding:10px;border-radius:10px;border:1px solid #D9E6EF;background:#F5F9FC;color:#1C2B33;margin-bottom:10px;}
 .sum{display:flex;gap:8px;margin-bottom:10px;}
-.sum .box{flex:1;background:#1a1d2a;border:1px solid #2e3250;border-radius:12px;padding:10px 6px;text-align:center;}
-.sum .box .v{font-size:16px;font-weight:800;}
-.sum .box .k{font-size:10.5px;color:#9ca3af;margin-top:2px;}
-.sum .box.warn .v{color:#f08080;}
-.row{display:flex;align-items:center;gap:8px;padding:11px 4px;border-top:1px solid #2e3250;cursor:pointer;}
+.sum .box{flex:1;background:#F5F9FC;border:1px solid #D9E6EF;border-radius:12px;padding:10px 6px;text-align:center;}
+.sum .box .v{font-size:20px;font-variant-numeric:tabular-nums;font-weight:800;}
+.sum .box .k{font-size:14px;color:#5C7180;margin-top:2px;}
+.sum .box.warn .v{color:#C62828;}
+.row{min-height:56px;display:flex;align-items:center;gap:8px;padding:11px 4px;border-top:1px solid #D9E6EF;cursor:pointer;}
 .row:first-child{border-top:none;}
-.row:active{background:#22263a;}
-.row .d{width:64px;color:#9ca3af;font-size:13px;flex-shrink:0;}
-.row .t{flex:1;font-variant-numeric:tabular-nums;font-size:14.5px;line-height:1.6;}
-.row .h{color:#9ca3af;font-size:12px;white-space:nowrap;}
-.tag{display:inline-block;font-size:10px;padding:2px 6px;border-radius:6px;background:#2e3250;color:#9ca3af;margin-left:4px;vertical-align:middle;}
-.tag.warn{background:#5a2323;color:#ffb3b3;}
-.tag.work{background:#1e3d2c;color:#7fd8a6;}
-.plan-line{font-size:11.5px;color:#9ca3af;margin-top:2px;}
+.row:active{background:#E3F2FB;}
+.row .d{width:64px;color:#5C7180;font-size:14px;flex-shrink:0;}
+.row .t{flex:1;font-variant-numeric:tabular-nums;font-size:16px;line-height:1.6;}
+.row .h{color:#5C7180;font-size:14px;white-space:nowrap;}
+.tag{display:inline-block;font-size:14px;padding:2px 6px;border-radius:6px;background:#D9E6EF;color:#5C7180;margin-left:4px;vertical-align:middle;}
+.tag.warn{background:#FBE9E9;color:#C62828;}
+.tag.work{background:#E6F4EA;color:#17653A;}
+.plan-line{font-size:14px;color:#5C7180;margin-top:2px;}
 .plan{margin-right:2px;}
-.fixbtn{background:#5a2323;color:#ffd0d0;font-size:12px;padding:6px 10px;border-radius:8px;margin-left:6px;}
-.add-btn{width:100%;padding:13px;background:#5b8ef5;color:#fff;font-size:14.5px;margin-bottom:12px;}
-.sec-title{font-size:13px;font-weight:800;margin:6px 2px 8px;color:#c9cde0;}
-.set-row{display:flex;align-items:center;gap:8px;padding:10px 0;border-top:1px solid #2e3250;}
+.fixbtn{background:#FBE9E9;color:#C62828;font-size:14px;padding:6px 10px;border-radius:8px;margin-left:6px;}
+.add-btn{width:100%;min-height:var(--tap-main);padding:13px;background:var(--accent-solid);color:#fff;font-size:16px;margin-bottom:12px;}
+.sec-title{font-size:14px;font-weight:800;margin:6px 2px 8px;color:#33424D;}
+.set-row{display:flex;align-items:center;gap:8px;padding:10px 0;border-top:1px solid #D9E6EF;}
 .set-row:first-of-type{border-top:none;}
-.set-row .nm{flex:1;font-size:13.5px;line-height:1.5;}
-.set-row .nm small{display:block;color:#9ca3af;font-size:11px;}
-.set-row label{display:flex;flex-direction:column;align-items:center;font-size:10.5px;color:#9ca3af;gap:3px;width:62px;}
+.set-row .nm{flex:1;font-size:14px;line-height:1.5;}
+.set-row .nm small{display:block;color:#5C7180;font-size:14px;}
+.set-row label{display:flex;flex-direction:column;align-items:center;font-size:14px;color:#5C7180;gap:3px;width:62px;}
 .set-row input{width:20px;height:20px;}
 details{margin-bottom:12px;}
-summary{cursor:pointer;color:#9ca3af;font-size:12.5px;padding:6px 2px;}
-.hist{font-size:12px;color:#9ca3af;line-height:1.8;}
+summary{cursor:pointer;color:#5C7180;font-size:14px;padding:6px 2px;}
+.hist{font-size:14px;color:#5C7180;line-height:1.8;}
 .overlay{position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:50;display:flex;align-items:flex-end;justify-content:center;}
-.sheet{background:#1a1d2a;border:1px solid #2e3250;border-radius:18px 18px 0 0;width:100%;max-width:560px;padding:18px 16px 24px;max-height:92vh;overflow:auto;}
+.sheet{background:#FFFFFF;border:1px solid #D9E6EF;border-radius:18px 18px 0 0;width:100%;max-width:560px;padding:18px 16px 24px;max-height:92vh;overflow:auto;}
 .sheet h2{font-size:16px;margin-bottom:12px;}
 .field{margin-bottom:12px;}
-.field label{display:block;color:#9ca3af;font-size:11px;margin-bottom:4px;}
-.field input{width:100%;padding:11px;border-radius:8px;border:1px solid #2e3250;background:#0f1117;color:#e8eaf0;}
+.field label{display:block;color:#5C7180;font-size:14px;margin-bottom:4px;}
+.field input{width:100%;padding:11px;border-radius:8px;border:1px solid #D9E6EF;background:#FFFFFF;color:#1C2B33;}
 .two{display:flex;gap:10px;}
 .two .field{flex:1;}
 .btns{display:flex;gap:8px;margin-top:6px;}
-.btns button{flex:1;padding:13px;font-size:14.5px;}
-.btn-save{background:#5b8ef5;color:#fff;}
-.btn-del{background:#3a1c1c;color:#f08080;flex:0 0 auto!important;padding:13px 16px!important;}
-.btn-cancel{background:#22263a;color:#9ca3af;}
-.btn-clear{background:#22263a;color:#9ca3af;font-size:11px;padding:4px 8px;border-radius:6px;margin-top:4px;}
-.spinner{width:28px;height:28px;border:3px solid #2e3250;border-top-color:#5b8ef5;border-radius:50%;margin:60px auto;animation:spin .8s linear infinite;}
+.btns button{flex:1;padding:13px;font-size:16px;}
+.btn-save{background:var(--accent-solid);color:#fff;}
+.btn-del{background:#FBE9E9;color:#C62828;flex:0 0 auto!important;padding:13px 16px!important;}
+.btn-cancel{background:#E3F2FB;color:#5C7180;}
+.btn-clear{background:#E3F2FB;color:#5C7180;font-size:14px;padding:4px 8px;border-radius:6px;margin-top:4px;}
+.spinner{width:28px;height:28px;border:3px solid #D9E6EF;border-top-color:#0073AD;border-radius:50%;margin:60px auto;animation:spin .8s linear infinite;}
 @keyframes spin{to{transform:rotate(360deg);}}
 .tabs{display:flex;gap:6px;margin-bottom:14px;}
-.tabs a{flex:1;text-align:center;padding:10px 4px;border-radius:10px;background:#1a1d2a;border:1px solid #2e3250;color:#9ca3af;font-size:13px;font-weight:700;text-decoration:none;}
-.tabs a.on{background:#5b8ef5;border-color:#5b8ef5;color:#fff;}
+.tabs a{flex:1;text-align:center;padding:12px 4px;min-height:var(--tap);border-radius:10px;background:#F5F9FC;border:1px solid #D9E6EF;color:#5C7180;font-size:14px;font-weight:700;text-decoration:none;}
+.tabs a.on{background:var(--accent-solid);border-color:var(--accent-solid);color:#fff;}
 </style>
 </head>
 <body>
@@ -95,13 +109,13 @@ let staffAll = [];     // 有効な従業員すべて
 let targetId = null;   // 表示中の従業員
 let month = null;      // {y, m}
 let rows = [];         // 表示中の月・従業員の勤務記録
-let deletedRows = [];  // 削除された記録(店主のみ)
+let deletedRows = [];  // 削除された記録(オーナーのみ)
 let shiftRows = [];    // 表示中の月・従業員の確定シフト(予定とのズレ表示用)
 let loadSeq = 0;
 
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const pad2 = n => String(n).padStart(2, '0');
-const ROLE_LABEL = { owner: '店主', manager: '店長', staff: '一般スタッフ', register: 'レジ端末', accounting: '経理' };
+const ROLE_LABEL = { owner: 'オーナー', manager: '店長', staff: '一般スタッフ', register: 'レジ端末', accounting: '経理' };
 
 // ---- 時刻(日本時間。営業日は7:00〜翌6:59。深夜は 25:00 のように表示)----
 const JST = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tokyo', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
@@ -139,7 +153,7 @@ async function init() {
     ME = data;
     const tr = document.getElementById('tabReq'); if (tr && ME && !ME.attendance_enabled) tr.style.display = 'none';
   } catch (e) { showMsg('読み込みに失敗しました: ' + esc(e.message || String(e))); return; }
-  if (!ME || !ME.active || !['owner', 'manager'].includes(ME.role)) { showMsg('この画面は、店主・店長のみ使えます。'); return; }
+  if (!ME || !ME.active || !['owner', 'manager'].includes(ME.role)) { showMsg('この画面は、オーナー・店長のみ使えます。'); return; }
   const t = bizToday();
   month = { y: +t.slice(0, 4), m: +t.slice(5, 7) };
   await reloadAll();
@@ -213,7 +227,7 @@ function render() {
   </div>`;
 
   if (list.length === 0) {
-    html += `<div class="card"><div class="note">打刻の対象者がまだ設定されていません。${ME.role === 'owner' ? '下の「設定」で、対象にする人を選んでください。' : '店主に設定を依頼してください。'}</div></div>`;
+    html += `<div class="card"><div class="note">打刻の対象者がまだ設定されていません。${ME.role === 'owner' ? '下の「設定」で、対象にする人を選んでください。' : 'オーナーに設定を依頼してください。'}</div></div>`;
   } else {
     html += `<select class="staff" onchange="selectStaff(Number(this.value))">${list.map(s => `<option value="${s.id}" ${s.id === targetId ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select>`;
 
@@ -228,7 +242,7 @@ function render() {
     </div>`;
 
     const self = targetId === ME.id; // 自分の記録は訂正できない(DB側でも禁止)
-    if (self) html += `<div class="note" style="margin-bottom:10px;">自分の勤務記録は、ここでは見るだけです。訂正が必要なときは店主に依頼してください。</div>`;
+    if (self) html += `<div class="note" style="margin-bottom:10px;">自分の勤務記録は、ここでは見るだけです。訂正が必要なときはオーナーに依頼してください。</div>`;
     else html += `<button class="add-btn" onclick="openEditor(null)">＋ 打刻の修正(押し忘れ・手入力)</button>`;
 
     html += `<div class="card">`;
@@ -264,14 +278,14 @@ function render() {
 }
 
 function renderSettings() {
-  return `<div class="sec-title" style="margin-top:18px;">設定(店主のみ)</div>
+  return `<div class="sec-title" style="margin-top:18px;">設定(オーナーのみ)</div>
   <div class="card">
     <div class="note" style="margin-bottom:6px;">
       <b>打刻の対象</b>:出退勤を打刻する人。QR打刻にはログイン用アカウントが必要です(ログインがなくても、この画面からの手入力はできます)。<br>
-      <b>QR表示端末</b>:レジのiPadなど、QRを表示するアカウント。店主は設定なしで表示できます。打刻の対象の人は、QRを表示できません(自宅で自分のQRを出して打刻する不正を防ぐため)。
+      <b>QR表示端末</b>:レジのiPadなど、QRを表示するアカウント。オーナーは設定なしで表示できます。打刻の対象の人は、QRを表示できません(自宅で自分のQRを出して打刻する不正を防ぐため)。
     </div>
     ${staffAll.filter(s => s.role !== 'accounting').map(s => `<div class="set-row">
-      <div class="nm">${esc(s.name)}<small>${esc(ROLE_LABEL[s.role] || '役割なし')} ・ ${s.auth_user_id ? 'ログインあり' : '<span style="color:#f0b27a">ログイン未作成</span>'}</small></div>
+      <div class="nm">${esc(s.name)}<small>${esc(ROLE_LABEL[s.role] || '役割なし')} ・ ${s.auth_user_id ? 'ログインあり' : '<span style="color:#8A5A00">ログイン未作成</span>'}</small></div>
       <label><input type="checkbox" ${s.attendance_enabled ? 'checked' : ''} onchange="setFlag(${s.id},'attendance_enabled',this.checked)">打刻の対象</label>
       <label><input type="checkbox" ${s.punch_display ? 'checked' : ''} ${s.attendance_enabled ? 'disabled' : ''} onchange="setFlag(${s.id},'punch_display',this.checked)">QR表示端末</label>
     </div>`).join('')}
@@ -382,7 +396,7 @@ async function deleteRow() {
   if (!editing) return;
   const reason = document.getElementById('ed-note').value.trim();
   if (!reason) return edMsg('削除する理由を「修正理由」に入れてください(必須です)');
-  if (!window.confirm('この打刻の記録を削除しますか?\n(削除しても、店主の画面の「削除された記録」に、理由つきで残ります)')) return;
+  if (!window.confirm('この打刻の記録を削除しますか?\n(削除しても、オーナーの画面の「削除された記録」に、理由つきで残ります)')) return;
   const up = await sb.from('attendance').update({ note: '削除: ' + reason }).eq('id', editing.id); // 理由を履歴に残してから削除する
   if (up.error) return edMsg('削除に失敗しました: ' + (up.error.message || ''));
   const { error } = await sb.from('attendance').delete().eq('id', editing.id);
