@@ -97,7 +97,7 @@ const APPS = [
   {key:'kensetsu', label:'建設請求書', desc:'建設の請求書(発行・受取)の入力と入金管理', emoji:'🏗️', url:'./kensetsu-invoice.html', roles:['owner','accounting']},
   {key:'reservation', label:'予約', desc:'予約の確認・入力、お客様の注意情報、キャンセル料', emoji:'📖', url:'./reservation.html', roles:['owner','manager','staff','register']},
   {key:'shift', label:'シフト・勤怠', desc:'シフト確認・希望提出・出退勤の打刻・勤務記録', emoji:'📅', url:'./shift.html', roles:['owner','manager','staff','register']},
-  {key:'keiei', label:'経営ダッシュボード', desc:'売上・経費・給与の集計、各種マスタ管理(店主専用)', emoji:'📊', url:'./keiei-dashboard.html', roles:['owner']},
+  {key:'keiei', label:'経営ダッシュボード', desc:'売上・経費・給与の集計、各種マスタ管理(オーナー専用)', emoji:'📊', url:'./keiei-dashboard.html', roles:['owner']},
 ];
 
 let escapeHtml = s => String(s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -135,7 +135,7 @@ function renderLogin(showSignup){
   }else{
     app.innerHTML = `
       <div class="card">
-        <div class="note">アカウント作成後、店主が役割を設定するまでは画面が使えるようになりません。作成できたら店主に伝えてください。</div>
+        <div class="note">アカウント作成後、オーナーが役割を設定するまでは画面が使えるようになりません。作成できたらオーナーに伝えてください。</div>
         <div class="field"><label>メールアドレス</label><input type="email" id="su-email" autocomplete="username"></div>
         <div class="field"><label>パスワード(6文字以上)</label><input type="password" id="su-password" autocomplete="new-password"></div>
         <div id="su-msg"></div>
@@ -229,11 +229,11 @@ async function renderMenu(){
   }
 
   if(!role){
-    app.innerHTML = `<div class="empty">まだ利用できる機能がありません。<br>店主に従業員マスタでの権限設定を依頼してください。<br><br>(ログイン中: ${escapeHtml(session.user.email)})</div>`;
+    app.innerHTML = `<div class="empty">まだ利用できる機能がありません。<br>オーナーに従業員マスタでの権限設定を依頼してください。<br><br>(ログイン中: ${escapeHtml(session.user.email)})</div>`;
     return;
   }
 
-  const ROLE_LABELS = {owner:'店主', manager:'店長', staff:'一般スタッフ', register:'レジ端末', accounting:'経理'};
+  const ROLE_LABELS = {owner:'オーナー', manager:'店長', staff:'一般スタッフ', register:'レジ端末', accounting:'経理'};
   const apps = APPS.filter(a=>a.roles.includes(role));
   const tiles = apps.map(a=>`
     <a class="tile" href="${a.url}">

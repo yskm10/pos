@@ -169,7 +169,7 @@ const KIND = { normal: '席のみ', course: 'コース', private: '貸切' };
 const STATUS = { reserved: '予約中', seated: '来店済', done: '完了', cancelled: 'キャンセル', no_show: '無断キャンセル', same_day_no_show: '当日無断キャンセル' };
 const DEAD = ['cancelled', 'no_show', 'same_day_no_show'];
 const FEE_ST = { none: 'なし', unbilled: '未請求', billed: '請求済', paid: '入金済', waived: '免除' };
-const ROLE_JP = { owner: '店主', manager: '店長', staff: 'スタッフ' };
+const ROLE_JP = { owner: 'オーナー', manager: '店長', staff: 'スタッフ' };
 const CHANNEL = { phone: '電話', line: 'LINE', walkin: '来店', other: 'その他', tabelog: '食べログ' };
 let mailLog = []; // 食べログ予約メールの「要確認」(自動で取り込めなかったもの)
 let unproc = []; // 予約時刻から2時間以上たっても「予約中」のままの予約(来店済/キャンセルの処理待ち)
@@ -443,7 +443,7 @@ async function bulkClosed(on) {
 function moveMonth(n) { let m = month.m + n, y = month.y; if (m < 1) { m = 12; y--; } if (m > 12) { m = 1; y++; } month = { y, m }; loadView(false); }
 function gotoDay(d) { curDate = d; location.hash = '#day'; if (view === 'day') loadView(false); }
 
-// ---- キャンセル料(店主・店長) ----
+// ---- キャンセル料(オーナー・店長) ----
 let feeAll = false;
 async function loadFee(my) {
   await loadTables();
@@ -463,7 +463,7 @@ async function loadFee(my) {
 }
 function openEditorFrom(id) { const r = (window._feeRows || []).find(x => x.id === id); if (r) { dayCache[r.business_date] = dayCache[r.business_date]; openEditor(id, r); } }
 
-// ---- 顧客(店主のみ) ----
+// ---- 顧客(オーナーのみ) ----
 let custList = [], custStats = {}, custQ = '', custSales = {}, custSort = 'last';
 // 会計の時刻(UTC)→営業日(7:00区切り・日本時間)
 function bizDateOfIso(iso) { const t = new Date(new Date(iso).getTime() + (9 - 7) * 3600 * 1000); return t.toISOString().slice(0, 10); }
@@ -495,7 +495,7 @@ function renderCust() {
       <select id="custSort" onchange="custSort=this.value;renderCustList()" style="min-height:var(--tap);padding:0 10px;border-radius:10px;background:var(--bg);color:var(--text);border:1px solid var(--line)">
         <option value="last" ${custSort === 'last' ? 'selected' : ''}>最終来店が新しい順</option><option value="total" ${custSort === 'total' ? 'selected' : ''}>累計売上が多い順</option>
         <option value="visits" ${custSort === 'visits' ? 'selected' : ''}>来店回数が多い順</option><option value="new" ${custSort === 'new' ? 'selected' : ''}>登録が新しい順</option></select></div>
-    <div class="card" id="custList"></div><div class="note">予約を入れると、電話番号からお客様が自動で登録されます。常連など電話番号のない方は「＋ 新規登録」か、POSの会計画面(店主・店長)から登録できます。売上は、POSの会計でお客様を選んだ分だけ集計されます。</div>`;
+    <div class="card" id="custList"></div><div class="note">予約を入れると、電話番号からお客様が自動で登録されます。常連など電話番号のない方は「＋ 新規登録」か、POSの会計画面(オーナー・店長)から登録できます。売上は、POSの会計でお客様を選んだ分だけ集計されます。</div>`;
   document.getElementById('app').innerHTML = html;
   renderCustList();
 }
@@ -528,7 +528,7 @@ function openCust(id) {
     <div class="fld"><label>状態</label><div class="seg" id="cSt">
       <button data-v="normal" class="${c.status === 'normal' ? 'on' : ''}">通常</button><button data-v="caution" class="${c.status === 'caution' ? 'on' : ''}">要注意</button><button data-v="stopped" class="${c.status === 'stopped' ? 'on' : ''}">受付停止</button></div></div>
     <div class="fld"><label>理由(要注意・受付停止のとき。予約入力の画面に表示されます)</label><input id="cReason" value="${esc(c.status_reason || '')}" placeholder="例: 2回連続で無断キャンセル"></div>
-    <div class="fld"><label>メモ(店主のみ)</label><textarea id="cNotes" rows="3">${esc(c.notes || '')}</textarea></div>
+    <div class="fld"><label>メモ(オーナーのみ)</label><textarea id="cNotes" rows="3">${esc(c.notes || '')}</textarea></div>
     <button class="chip" style="width:100%;padding:10px;margin:2px 0 8px" onclick="openMergeCust(${id})">🔗 同じ人の別データを、このお客様に統合する</button>
     <div class="btns"><button class="btn-cancel" onclick="closeSheet()">閉じる</button><button class="btn-save" onclick="saveCust(${id})">保存</button></div></div></div>`;
   document.querySelectorAll('#cSt button').forEach(b => b.onclick = () => { document.querySelectorAll('#cSt button').forEach(x => x.classList.remove('on')); b.classList.add('on'); });
@@ -675,7 +675,7 @@ function renderSheet() {
       <div class="fld"><label>状況</label><select id="feeSt">${Object.entries(FEE_ST).map(([k, v]) => `<option value="${k}" ${r.fee_status === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div></div>
       <div class="fld"><label>メモ</label><input id="feeNote" value="${esc(r.fee_note || '')}" placeholder="例: 振込で請求(10/20)"></div>
       <button class="btn-save" style="width:100%;min-height:var(--tap-main)" onclick="saveFee()">キャンセル料を保存</button>`
-      : `<div class="note">${FEE_ST[r.fee_status]} ${r.fee_amount != null ? yen(r.fee_amount) : ''}(変更は店主・店長のみ)</div>`}</div>` : '';
+      : `<div class="note">${FEE_ST[r.fee_status]} ${r.fee_amount != null ? yen(r.fee_amount) : ''}(変更はオーナー・店長のみ)</div>`}</div>` : '';
   document.getElementById('sheetHost').innerHTML = `<div class="overlay" onclick="if(event.target===this)closeSheet()"><div class="sheet">
     <h2>${isNew ? '予約を入れる' : '予約の確認・変更'}</h2>
     <div class="fld"><label>電話番号(入力すると、過去の来店・キャンセルの記録が出ます)</label><input id="fPhone" type="tel" inputmode="${COARSE ? 'none' : 'numeric'}" data-numpad="1" value="${esc(ed.phone)}" placeholder="09000000000(ハイフンなし)"><div id="lookupBox"></div></div>
@@ -784,14 +784,14 @@ async function doLookup() {
   const bad = (i.no_show || 0) + (i.same_day_no_show || 0);
   const other = (i.names || []).filter(n => n && n !== joinName(ed.last, ed.first));
   let cls = 'ok', head = `${esc(i.name)} 様 ・ 来店${i.visits || 0}回`;
-  if (i.status === 'stopped') { cls = 'stop'; head = `🚫 受付停止中のお客様です${i.reason ? '(' + esc(i.reason) + ')' : ''}。${isOwner() ? '' : '店主に確認してください'}`; }
+  if (i.status === 'stopped') { cls = 'stop'; head = `🚫 受付停止中のお客様です${i.reason ? '(' + esc(i.reason) + ')' : ''}。${isOwner() ? '' : 'オーナーに確認してください'}`; }
   else if (i.status === 'caution' || bad > 0) cls = 'warn';
   const detail = `${bad ? `⚠ 無断キャンセル${i.no_show || 0}回 ・ 当日無断キャンセル${i.same_day_no_show || 0}回${i.last_incident ? '(直近 ' + i.last_incident.slice(5).replace('-', '/') + ')' : ''}<br>` : ''}${i.status === 'caution' && i.reason ? '要注意: ' + esc(i.reason) + '<br>' : ''}${(i.cancelled || 0) ? `キャンセル${i.cancelled}回 ` : ''}${other.length ? `<br>別名義の予約あり: ${other.map(esc).join('、')}` : ''}`;
   b.innerHTML = `<div class="lookup ${cls}">${head}${detail ? '<br>' + detail : ''}</div>`;
 }
 
 // 保存・状態・削除
-// ---- 設定(店主のみ):キャンセル料率・予約の標準時間・タイムラインの表示範囲 ----
+// ---- 設定(オーナーのみ):キャンセル料率・予約の標準時間・タイムラインの表示範囲 ----
 const CFG_FIELDS = [
   ['course_day_before_pct', 'コース:前日のキャンセル料(%)', 0, 100],
   ['course_same_day_pct', 'コース:当日・無断のキャンセル料(%)', 0, 100],
@@ -826,7 +826,7 @@ async function saveSettings() {
   v.timeline_start_min = ts * 60; v.timeline_end_min = te * 60;
   const { data, error } = await sb.from('reservation_config').update(v).eq('id', 1).select();
   if (error) return toast('保存に失敗しました: ' + (error.message || error));
-  if (!data || !data.length) return toast('保存できませんでした(店主のみ変更できます)');
+  if (!data || !data.length) return toast('保存できませんでした(オーナーのみ変更できます)');
   cfg = data[0]; toast('設定を保存しました');
 }
 
@@ -887,7 +887,7 @@ async function saveRes(force, override) {
     return;
   }
   if (code === 'duplicate') return alert('同じ日時に、同じお客様の予約がすでにあります。\n二重の受付になるため、保存できません。\n(変更する場合は、既存の予約を開いて直してください)');
-  if (code === 'stopped') return alert('この電話番号のお客様は、受付停止中です。' + (data.reason ? '\n理由: ' + data.reason : '') + '\n\n予約は入れられません。店主に確認してください。');
+  if (code === 'stopped') return alert('この電話番号のお客様は、受付停止中です。' + (data.reason ? '\n理由: ' + data.reason : '') + '\n\n予約は入れられません。オーナーに確認してください。');
   if (code === 'stopped_need_reason') {
     const why = prompt('このお客様は受付停止中です' + (data.reason ? '(' + data.reason + ')' : '') + '。\nそれでも受け付ける場合は、理由を入力してください(記録に残ります)');
     if (why && why.trim()) return saveRes(force, why.trim());
