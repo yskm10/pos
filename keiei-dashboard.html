@@ -150,7 +150,7 @@
     <a class="logout-btn" id="logoutBtn2" style="display:none;" href="./home.html" title="ホームへ">🏠</a>
   </div>
   <h1>経営ダッシュボード</h1>
-  <p>店主専用</p>
+  <p>オーナー専用</p>
 </div>
 
 <div class="tabs">
@@ -240,7 +240,7 @@
           <div class="field"><label>ログインメール</label><input type="email" id="newAcctEmail" placeholder="example@mail.com"></div>
           <div class="field"><label>役割</label>
             <select id="newAcctRole">
-              <option value="owner">店主(全権限)</option>
+              <option value="owner">オーナー(全権限)</option>
               <option value="manager">店長</option>
               <option value="staff">一般スタッフ</option>
               <option value="register">レジ端末</option>
@@ -259,11 +259,11 @@
       </div>
     </div>
     <div class="section-title">シフトの定休日</div>
-    <div style="font-size:var(--fs-aux);color:var(--muted);margin-bottom:8px;">定休日は、シフト画面(📅 シフト)で日付をタップして登録します(毎週◯曜の一括登録もできます)。登録できるのは、今は店主だけです。店長にも任せるときは、下をオンにしてください。</div>
+    <div style="font-size:var(--fs-aux);color:var(--muted);margin-bottom:8px;">定休日は、シフト画面(📅 シフト)で日付をタップして登録します(毎週◯曜の一括登録もできます)。登録できるのは、今はオーナーだけです。店長にも任せるときは、下をオンにしてください。</div>
     <label style="display:flex;align-items:center;gap:8px;font-size:var(--fs-body);margin-bottom:22px;"><input type="checkbox" id="mgrClosedEdit" onchange="saveMgrClosedEdit(this.checked)" style="width:24px;height:24px;"> 店長も定休日を登録できるようにする</label>
 
     <div class="section-title">シフト希望の締切</div>
-    <div style="font-size:var(--fs-aux);color:var(--muted);margin-bottom:8px;">スタッフがシフト希望を出せる期限です。「何日分のシフトか」ごとに、「前月/当月の◯日まで」を決めます。毎月くり返し適用されます。締切を過ぎると、スタッフは希望の追加・変更ができなくなります(店主・店長がシフトを入力するのは締切後もできます)。登録がなければ締切なしです。<br>例:1〜15日分 → 前月20日まで / 16〜31日分 → 当月5日まで(月の長さを超える日付は、その月の末日になります)</div>
+    <div style="font-size:var(--fs-aux);color:var(--muted);margin-bottom:8px;">スタッフがシフト希望を出せる期限です。「何日分のシフトか」ごとに、「前月/当月の◯日まで」を決めます。毎月くり返し適用されます。締切を過ぎると、スタッフは希望の追加・変更ができなくなります(オーナー・店長がシフトを入力するのは締切後もできます)。登録がなければ締切なしです。<br>例:1〜15日分 → 前月20日まで / 16〜31日分 → 当月5日まで(月の長さを超える日付は、その月の末日になります)</div>
     <div id="shiftRuleArea"></div>
     <div class="master-add" style="flex-wrap:wrap;">
       <input type="number" id="srFrom" min="1" max="31" placeholder="1" style="max-width:64px;"><span style="font-size:var(--fs-body);">〜</span>
@@ -300,7 +300,7 @@
 
 <script>
 const CATEGORIES = ["仕入高","通信交通費","車両費","接待交際費","会議費","福利厚生費","事務用品費","消耗品費","諸会費","保険料","広告宣伝費","水道光熱費","地代家賃","租税公課","預り金","雑費"];
-const ROLE_LABELS = {owner:'店主(全権限)', manager:'店長', staff:'一般スタッフ', register:'レジ端末', accounting:'経理'};
+const ROLE_LABELS = {owner:'オーナー(全権限)', manager:'店長', staff:'一般スタッフ', register:'レジ端末', accounting:'経理'};
 
 const SUPABASE_URL = "https://hxrycxlcsetpjfbwqybv.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_dACRpnqVTz6aSsD2Nrz8Ag_7JmeA3s6";
@@ -777,7 +777,7 @@ async function loadShiftConfig(){
 async function saveMgrClosedEdit(v){
   const { error } = await sb.from('shift_config').upsert({ id:1, manager_can_edit_closed: v, updated_at: new Date().toISOString() }, { onConflict:'id' });
   if(error){ toast('保存に失敗しました: '+error.message); loadShiftConfig(); return; }
-  toast(v ? '店長も定休日を登録できるようにしました' : '定休日は店主だけが登録できます');
+  toast(v ? '店長も定休日を登録できるようにしました' : '定休日はオーナーだけが登録できます');
 }
 async function loadShiftRules(){
   const area = document.getElementById('shiftRuleArea'); if(!area) return;
