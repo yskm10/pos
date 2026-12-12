@@ -867,13 +867,19 @@ function buildPayload() {
     course_name: ed.kind === 'normal' ? '' : ed.course.trim(), amount: ed.kind === 'normal' ? null : ed.amount, all_tables: ed.kind === 'private', channel: ed.channel, memo: ed.memo.trim(),
     tables: ed.kind === 'private' ? [] : [...ed.tables].map(id => { const t = tablesLive.find(x => x.id === id); const s = (ed.snap || []).find(x => x.table_id === id); return { id, name: t ? t.name : (s && s.table_name) || '' }; }) };
 }
+let _savingRes = false;
 async function saveRes(force, override) {
+  if (_savingRes) return; // 保存中の二重押しを無視する（重複予約の防止）
   if (!ed.last.trim()) return toast('姓を入力してください');
   if (ed.id == null && !ed.receiver) return toast('受付者を選んでください');
   if (ed.phone && ed.phone.length < 10) return toast('電話番号は、ハイフンなしの10〜11桁で入力してください');
   if (!ed.date || ed.end <= ed.start) return toast('日付と時間を確認してください');
   if (ed.kind !== 'normal' && ed.amount == null && !confirm('金額が未入力です。キャンセル料を自動計算できませんが、保存しますか?')) return;
-  const { data, error } = await sb.rpc('save_reservation', { p_id: ed.id, p: buildPayload(), p_force: !!force, p_override_reason: override || null });
+  _savingRes = true;
+  let data, error;
+  try {
+    ({ data, error } = await sb.rpc('save_reservation', { p_id: ed.id, p: buildPayload(), p_force: !!force, p_override_reason: override || null }));
+  } finally { _savingRes = false; }
   if (error) return toast('保存に失敗しました: ' + (error.message || error));
   if (data && data.ok) {
     let warn = '';
