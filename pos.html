@@ -1453,16 +1453,14 @@ function viewSales(){
 
   function hbar(label,value,maxVal,sub,color='#0073AD',lw=90){
     const pct=maxVal>0?(value/maxVal)*100:0;
-    const showInside = pct > 45; // バー内に金額を収められる十分な幅があるか(スマホは棒が短いので余裕を持たせる。足りなければ棒の右側に表示)
-    return `<div style="display:flex;align-items:center;gap:10px;margin-bottom:6px;">
+    // 金額は固定幅の右列に置く。バー内やバーの右に置くと桁数と棒の長さで見切れるため。
+    return `<div style="display:flex;align-items:center;gap:6px;margin-bottom:6px;">
       <span style="color:#5C7180;font-size:14px;width:${lw}px;flex-shrink:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${label}</span>
-      <div style="flex:1;background:#E3F2FB;border-radius:6px;height:22px;overflow:hidden;position:relative;">
-        <div style="width:${pct}%;background:linear-gradient(90deg,${color},${color}99);height:100%;border-radius:6px;display:flex;align-items:center;padding-left:${pct>15?8:0}px;min-width:${value>0?4:0}px;">
-          ${showInside?`<span style="color:#FFFFFF;font-size:14px;font-weight:700;white-space:nowrap;">${fmt(value)}</span>`:''}
-        </div>
-        ${(!showInside&&value>0)?`<span style="position:absolute;left:calc(${pct}% + 8px);top:50%;transform:translateY(-50%);color:#1C2B33;font-size:14px;font-weight:700;white-space:nowrap;">${fmt(value)}</span>`:''}
+      <div style="flex:1;min-width:36px;background:#E3F2FB;border-radius:6px;height:22px;overflow:hidden;">
+        <div style="width:${pct}%;background:linear-gradient(90deg,${color},${color}99);height:100%;border-radius:6px;min-width:${value>0?4:0}px;"></div>
       </div>
-      <span style="color:#5C7180;font-size:14px;width:46px;text-align:right;flex-shrink:0;">${sub}</span>
+      <span style="color:#1C2B33;font-size:14px;font-weight:700;font-variant-numeric:tabular-nums;width:90px;text-align:right;flex-shrink:0;white-space:nowrap;">${value>0?fmt(value):'—'}</span>
+      <span style="color:#5C7180;font-size:14px;width:48px;text-align:right;flex-shrink:0;white-space:nowrap;">${sub}</span>
     </div>`;
   }
 
@@ -1471,7 +1469,7 @@ function viewSales(){
     {label:'今月の売上',value:fmt(monthTotal),color:'#0072B0'},
     {label:'今月の客数',value:monthGuests>0?monthGuests+'人':'—',color:'#1E7D46'},
     {label:'客単価',value:monthGuests>0?fmt(avgPerGuest):'—',color:'#6D4FC2'},
-  ].map(c=>`<div class="card"><div style="color:#5C7180;font-size:14px;margin-bottom:6px;">${c.label}</div><div style="color:${c.color};font-weight:800;font-size:clamp(19px,6.2vw,28px);font-variant-numeric:tabular-nums;white-space:nowrap;letter-spacing:-0.5px;">${c.value}</div></div>`).join('');
+  ].map(c=>`<div class="card"><div style="color:#5C7180;font-size:14px;margin-bottom:6px;">${c.label}</div><div style="color:${c.color};font-weight:800;font-size:clamp(19px,5vw,28px);font-variant-numeric:tabular-nums;white-space:nowrap;letter-spacing:-0.5px;">${c.value}</div></div>`).join('');
 
   const TABS=[['daily','📅 日次'],['monthly','📆 月次'],['hourly','🕐 時間帯'],['items','🍽 商品別'],['receipts','🧾 会計履歴']];
   const tabBtns=TABS.map(([k,l])=>`<button onclick="STATE.salesTab='${k}';render()" style="padding:8px 16px;border-radius:8px;border:1px solid ${tab===k?'#0073AD':'#D9E6EF'};background:${tab===k?'rgba(0,115,173,.13)':'transparent'};color:${tab===k?'#0073AD':'#5C7180'};font-weight:600;font-size:14px;">${l}</button>`).join('');
@@ -1479,8 +1477,9 @@ function viewSales(){
   let content='';
   if(tab==='daily'){
     const rows=Object.entries(dailyMap).sort((a,b)=>b[0].localeCompare(a[0]));
-    const max=Math.max(...rows.map(r=>r[1].total),1);
-    const bars=rows.slice(0,14).map(([k,v])=>hbar(dateBadgeHtml(k),v.total,max,`${v.count}件`,'#0073AD',140)).join('');
+    const shown=rows.slice(0,14);
+    const max=Math.max(...shown.map(r=>r[1].total),1);
+    const bars=shown.map(([k,v])=>{const dow=new Date(k+'T00:00:00').getDay();const hn=jpHolidayName(k);const col=(hn||dow===0)?'#C62828':dow===6?'#0072B0':'#1C2B33';const lab=`<span style="color:${col};">${Number(k.slice(5,7))}/${Number(k.slice(8,10))}(${DOW_LABELS[dow]})</span>${hn?'<span style="color:#C62828;margin-left:3px;">祝</span>':''}`;return hbar(lab,v.total,max,`${v.count}件`,'#0073AD',86);}).join('');
     const detail=rows.map(([k,v])=>{const sp=k in STATE.specialDays;return `<div style="padding:10px 0;border-bottom:1px solid #D9E6EF;">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;"><span style="font-weight:700;">${dateBadgeHtml(k)}${sp?` <span style="background:#FDF3DC;color:#8A5A00;font-size:14px;font-weight:700;border-radius:99px;padding:2px 10px;">⭐特別日${STATE.specialDays[k]?'('+esc2(STATE.specialDays[k])+')':''}</span>`:''}</span><span style="display:flex;align-items:center;gap:10px;"><span style="color:#0073AD;font-weight:800;font-size:17px;">${fmt(v.total)}</span><button class="btn-ghost" onclick="toggleSpecialDay('${k}')" style="padding:6px 12px;font-size:14px;">${sp?'特別日を解除':'特別日にする'}</button></span></div>
       <div style="display:flex;gap:16px;font-size:14px;flex-wrap:wrap;"><span style="color:#5C7180;">${v.count}件</span>${v.guests>0?`<span style="color:#1E7D46;">${v.guests}人</span><span style="color:#6D4FC2;">客単価 ${fmt(Math.round(v.total/v.guests))}</span>`:''}${v.cash>0?`<span style="color:#1E7D46;">現金 ${fmt(v.cash)}</span>`:''}${v.card>0?`<span style="color:#0072B0;">カード ${fmt(v.card)}</span>`:''}${v.qr>0?`<span style="color:#6D4FC2;">QR ${fmt(v.qr)}</span>`:''}</div>
@@ -1508,7 +1507,7 @@ function viewSales(){
     const avgMax=Math.max(...avgEntries.map(e=>e.stat.count>0?e.stat.total/e.stat.count:0),1);
     const avgBars=avgEntries.map(e=>{
       const avg = e.stat.count>0 ? Math.round(e.stat.total/e.stat.count) : 0;
-      return hbar(e.label, avg, avgMax, e.stat.count>0?`${e.stat.count}日分`:'データなし', e.color, 70);
+      return hbar(e.label, avg, avgMax, e.stat.count>0?`${e.stat.count}日分`:'0日', e.color, 64);
     }).join('');
 
     content=`<div class="card" style="margin-bottom:16px;"><div style="font-weight:700;margin-bottom:16px;">日次売上グラフ（直近14日）</div>${rows.length?bars:'<div style="color:#5C7180;font-size:14px;">データなし</div>'}</div>
@@ -1517,7 +1516,7 @@ function viewSales(){
   }else if(tab==='monthly'){
     const rows=Object.entries(monthlyMap).sort((a,b)=>b[0].localeCompare(a[0]));
     const max=Math.max(...rows.map(r=>r[1].total),1);
-    const bars=rows.slice(0,12).map(([k,v])=>hbar(k,v.total,max,`${v.count}件`,'#0072B0',80)).join('');
+    const bars=rows.slice(0,12).map(([k,v])=>hbar(k,v.total,max,`${v.count}件`,'#0072B0',72)).join('');
     const WD=['日','月','火','水','木','金','土'];
     const wdMap={};
     const spByMonth={};
@@ -1527,17 +1526,17 @@ function viewSales(){
       if(!wdMap[mk]) wdMap[mk]=Array.from({length:7},()=>({total:0,days:0}));
       wdMap[mk][w].total+=v.total; wdMap[mk][w].days++;
     });
-    const man=n=>n>=10000?(n/10000).toFixed(1)+'万':Math.round(n).toLocaleString();
+    const man=n=>n>=100000?Math.round(n/10000)+'万':n>=10000?(n/10000).toFixed(1)+'万':Math.round(n).toLocaleString();
     const wdBlock=mk=>{
       const a=wdMap[mk]; if(!a) return '';
       const avgs=a.map(x=>x.days?x.total/x.days:0), maxAvg=Math.max(...avgs);
       const order=[1,2,3,4,5,6,0];
       return `<div style="margin-top:10px;"><div style="color:#5C7180;font-size:14px;margin-bottom:4px;">曜日別(営業日あたりの平均 / 合計 / 営業日数)${spByMonth[mk]?`・特別日${spByMonth[mk]}日を除外`:''}</div>
-        <div style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;">${order.map(w=>{const x=a[w],av=avgs[w],hi=x.days>0&&av===maxAvg;
+        <div style="overflow-x:auto;"><div style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;min-width:448px;">${order.map(w=>{const x=a[w],av=avgs[w],hi=x.days>0&&av===maxAvg;
           return `<div style="background:${hi?'rgba(0,115,173,.15)':'#E3F2FB'};border:1px solid ${hi?'#0073AD':'#D9E6EF'};border-radius:7px;padding:5px 2px;text-align:center;">
             <div style="font-size:14px;font-weight:700;color:${w===0?'#C62828':w===6?'#0072B0':'#1C2B33'};">${WD[w]}</div>
             ${x.days?`<div style="font-size:14px;font-weight:800;white-space:nowrap;color:${hi?'#0073AD':'#1C2B33'};">${man(av)}</div><div style="font-size:14px;white-space:nowrap;color:#5C7180;">計${man(x.total)}</div><div style="font-size:14px;color:#5C7180;">${x.days}日</div>`:`<div style="font-size:14px;color:#5C7180;margin-top:6px;">休み</div>`}
-          </div>`;}).join('')}</div></div>`;
+          </div>`;}).join('')}</div></div></div>`;
     };
     const detail=rows.map(([k,v])=>`<div style="padding:10px 0;border-bottom:1px solid #D9E6EF;">
       <div style="display:flex;justify-content:space-between;margin-bottom:6px;"><span style="color:#1C2B33;font-weight:700;">${k}</span><span style="color:#0072B0;font-weight:800;font-size:17px;">${fmt(v.total)}</span></div>
@@ -1552,7 +1551,7 @@ function viewSales(){
     const rows=Array.from({length:24},(_,h)=>[String(h).padStart(2,'0')+':00',hourlyMap[h]||{total:0,count:0}]);
     const max=Math.max(...rows.map(r=>r[1].total),1);
     const peak=rows.reduce((a,r)=>r[1].total>a[1].total?r:a,['',{total:0}])[0];
-    const bars=rows.map(([h,v])=>hbar(h,v.total,max,v.count>0?`${v.count}件`:'',h===peak?'#C62828':'#0073AD',50)).join('');
+    const bars=rows.map(([h,v])=>hbar(h,v.total,max,v.count>0?`${v.count}件`:'',h===peak?'#C62828':'#0073AD',46)).join('');
     content=`<div class="card"><div style="font-weight:700;margin-bottom:16px;">時間帯別売上</div>${sales.length?bars:'<div style="color:#5C7180;font-size:14px;">データなし</div>'}</div>`;
   }else if(tab==='items'){
     if(!window._salesItemFilter) window._salesItemFilter={period:'all',periodKey:'',category:'all'};
@@ -1615,8 +1614,8 @@ function viewSales(){
     const rankColors=['#0073AD','#0072B0','#1E7D46'];
     const items=rows.map(([name,v],i)=>`<div style="margin-bottom:10px;">
       <div style="display:flex;justify-content:space-between;margin-bottom:4px;">
-        <div style="display:flex;align-items:center;gap:8px;"><span style="color:${i<3?'#0073AD':'#5C7180'};font-weight:700;min-width:40px;flex-shrink:0;font-variant-numeric:tabular-nums;">#${i+1}</span><span style="color:#1C2B33;font-weight:600;">${name}</span><span style="color:#5C7180;font-size:14px;">${v.category}</span></div>
-        <div><span style="color:#0073AD;font-weight:800;font-size:16px;">${fmt(v.total)}</span><span style="color:#5C7180;font-size:14px;margin-left:8px;">${v.qty}個</span></div>
+        <div style="display:flex;align-items:center;gap:8px;min-width:0;"><span style="color:${i<3?'#0073AD':'#5C7180'};font-weight:700;min-width:40px;flex-shrink:0;font-variant-numeric:tabular-nums;">#${i+1}</span><span style="color:#1C2B33;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${name}</span><span style="color:#5C7180;font-size:14px;flex-shrink:0;">${v.category}</span></div>
+        <div style="flex-shrink:0;white-space:nowrap;"><span style="color:#0073AD;font-weight:800;font-size:16px;">${fmt(v.total)}</span><span style="color:#5C7180;font-size:14px;margin-left:8px;">${v.qty}個</span></div>
       </div>
       <div style="background:#E3F2FB;border-radius:6px;height:8px;overflow:hidden;"><div style="width:${(v.total/max)*100}%;background:${rankColors[i]||'rgba(107,114,128,.5)'};height:100%;border-radius:6px;"></div></div>
     </div>`).join('');
