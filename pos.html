@@ -1471,7 +1471,7 @@ function viewSales(){
     {label:'今月の売上',value:fmt(monthTotal),color:'#0072B0'},
     {label:'今月の客数',value:monthGuests>0?monthGuests+'人':'—',color:'#1E7D46'},
     {label:'客単価',value:monthGuests>0?fmt(avgPerGuest):'—',color:'#6D4FC2'},
-  ].map(c=>`<div class="card"><div style="color:#5C7180;font-size:14px;margin-bottom:6px;">${c.label}</div><div style="color:${c.color};font-weight:800;font-size:28px;font-variant-numeric:tabular-nums;">${c.value}</div></div>`).join('');
+  ].map(c=>`<div class="card"><div style="color:#5C7180;font-size:14px;margin-bottom:6px;">${c.label}</div><div style="color:${c.color};font-weight:800;font-size:clamp(19px,6.2vw,28px);font-variant-numeric:tabular-nums;white-space:nowrap;letter-spacing:-0.5px;">${c.value}</div></div>`).join('');
 
   const TABS=[['daily','📅 日次'],['monthly','📆 月次'],['hourly','🕐 時間帯'],['items','🍽 商品別'],['receipts','🧾 会計履歴']];
   const tabBtns=TABS.map(([k,l])=>`<button onclick="STATE.salesTab='${k}';render()" style="padding:8px 16px;border-radius:8px;border:1px solid ${tab===k?'#0073AD':'#D9E6EF'};background:${tab===k?'rgba(0,115,173,.13)':'transparent'};color:${tab===k?'#0073AD':'#5C7180'};font-weight:600;font-size:14px;">${l}</button>`).join('');
