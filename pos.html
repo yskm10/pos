@@ -378,6 +378,14 @@ async function loadSales(){
   return rows;
 }
 
+// 二重押し防止: 同じ保存処理が実行中の間は再実行を無視する
+const _busyFlags = {};
+async function guardBusy(key, fn){
+  if(_busyFlags[key]) return;
+  _busyFlags[key] = true;
+  try{ return await fn(); } finally{ _busyFlags[key] = false; }
+}
+
 // 特別日(誕生日・貸切など、平均から除く日)。テーブル未作成・取得失敗でもPOS本体には影響させない
 async function loadSpecialDays(){
   try{
@@ -2161,6 +2169,9 @@ async function removeOpenTx(id){
   if(tx && tx.pettyCashId) await unlinkTransferFromPettyCash(tx.pettyCashId);
 }
 async function doOpenRegister(){
+  return guardBusy('openRegister', doOpenRegisterImpl);
+}
+async function doOpenRegisterImpl(){
   if(STATE.viewOnly) return;
   const cs=window._cashState;
   const countedTotal=denomTotal(cs.openCounts);if(countedTotal===0)return;
@@ -2543,6 +2554,9 @@ function viewMenu(){
 }
 
 async function addCategory(){
+  return guardBusy('addCategory', addCategoryImpl);
+}
+async function addCategoryImpl(){
   const ms=window._menuState;
   const el=document.getElementById('new-cat-input');
   const name=((el?el.value:'')||(ms.newCat||'')).trim();
@@ -2568,6 +2582,9 @@ async function deleteCategory(name){
   });
 }
 async function saveMenuItem(){
+  return guardBusy('saveMenuItem', saveMenuItemImpl);
+}
+async function saveMenuItemImpl(){
   const ms=window._menuState;
   const nameEl=document.getElementById('menu-name-inp');
   const priceEl=document.getElementById('menu-price-inp');
@@ -2647,6 +2664,9 @@ function startTableEdit(id){const t=STATE.tables.find(t=>t.id===id);window._tsSt
 async function saveTableEdit(id){const ts=window._tsState;await sdb.update('tables',[['id','eq',id]],{name:ts.form.name,seats:Number(ts.form.seats)});ts.editId=null;const r=await sdb.get('tables',[],'id');if(Array.isArray(r))STATE.tables=r;render();}
 async function deleteTable(id){confirm2('このテーブルを削除しますか？', async()=>{await sdb.delete('tables',[['id','eq',id]]);const r=await sdb.get('tables',[],'id');if(Array.isArray(r))STATE.tables=r;render();});}
 async function addTable(){
+  return guardBusy('addTable', addTableImpl);
+}
+async function addTableImpl(){
   const ts=window._tsState;
   const nameEl=document.getElementById('new-table-name');
   const seatsEl=document.getElementById('new-table-seats');
