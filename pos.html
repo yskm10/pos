@@ -2582,9 +2582,11 @@ async function deleteCategory(name){
   });
 }
 async function saveMenuItem(){
-  return guardBusy('saveMenuItem', saveMenuItemImpl);
+  return guardBusy('saveMenuItem', ()=>saveMenuItemImpl(false));
 }
-async function saveMenuItemImpl(){
+// メニュー名の比較用: 全角/半角・大文字小文字・空白の違いを無視する(DBの二重登録禁止インデックスと同じ考え方)
+function menuNameKey(n){ return String(n||'').normalize('NFKC').replace(/\s+/g,'').toLowerCase(); }
+async function saveMenuItemImpl(force){
   const ms=window._menuState;
   const nameEl=document.getElementById('menu-name-inp');
   const priceEl=document.getElementById('menu-price-inp');
@@ -2593,12 +2595,34 @@ async function saveMenuItemImpl(){
   if(priceEl) ms.form.price=priceEl.value;
   if(catEl) ms.form.category=catEl.value;
   if(!ms.form.name||!ms.form.price){showToast('名前と価格を入力してください','error');return;}
-  const opts=ms.form.options||[];  if(ms.editId){await sdb.update('menu',[['id','eq',ms.editId]],{category:ms.form.category,name:ms.form.name,price:Number(ms.form.price),options_json:JSON.stringify(opts)});ms.editId=null;}
-  else{
-    // 新規メニューは同じカテゴリー内の一番下(既存の最大sort_order+1)に追加する
-    const sameCat = STATE.menu.filter(m=>m.category===ms.form.category);
-    const maxOrder = sameCat.length ? Math.max(...sameCat.map(m=>Number(m.sort_order)||0)) : 0;
-    await sdb.insert('menu',{category:ms.form.category,name:ms.form.name,price:Number(ms.form.price),options_json:JSON.stringify(opts),sort_order:maxOrder+1});
+  // 二重登録の防止: 同じカテゴリーに同じ名前のメニューがすでにあるか(編集中の自分自身は除く)
+  const key=menuNameKey(ms.form.name), priceNum=Number(ms.form.price);
+  const same=STATE.menu.filter(m=>m.category===ms.form.category && m.id!==ms.editId && menuNameKey(m.name)===key);
+  if(same.some(m=>Number(m.price)===priceNum)){
+    ms.error=`「${esc2(ms.form.name)}」は「${esc2(ms.form.category)}」にすでに同じ価格で登録されています。二重登録になるため保存できません。`;
+    render();return;
+  }
+  if(same.length && !force){
+    confirmAction(`「${esc2(same[0].name)}」(${fmt(same[0].price)})が「${esc2(ms.form.category)}」にすでにあります。<br>価格を変えたいだけなら、いったんやめて、一覧の「編集」から直してください。<br><br>別のメニューとして、もう1つ登録しますか？`,'登録する',()=>guardBusy('saveMenuItem',()=>saveMenuItemImpl(true)));
+    return;
+  }
+  ms.error='';
+  const opts=ms.form.options||[];
+  try{
+    if(ms.editId){await sdb.update('menu',[['id','eq',ms.editId]],{category:ms.form.category,name:ms.form.name,price:priceNum,options_json:JSON.stringify(opts)});ms.editId=null;}
+    else{
+      // 新規メニューは同じカテゴリー内の一番下(既存の最大sort_order+1)に追加する
+      const sameCat = STATE.menu.filter(m=>m.category===ms.form.category);
+      const maxOrder = sameCat.length ? Math.max(...sameCat.map(m=>Number(m.sort_order)||0)) : 0;
+      await sdb.insert('menu',{category:ms.form.category,name:ms.form.name,price:priceNum,options_json:JSON.stringify(opts),sort_order:maxOrder+1});
+    }
+  }catch(e){
+    const msg=String((e&&e.message)||e);
+    // DBの二重登録禁止(menu_active_unique)に当たった場合: 他の端末で先に登録された等
+    if(/menu_active_unique|duplicate key/i.test(msg)){ ms.error=`「${esc2(ms.form.name)}」は、すでに同じカテゴリー・同じ価格で登録されています(ほかの端末で登録された可能性があります)。一覧を読み直しました。`; }
+    else { ms.error='保存に失敗しました: '+esc2(msg); }
+    try{ const r0=await sdb.get('menu',[],'sort_order'); if(Array.isArray(r0))STATE.menu=r0.filter(m=>m.active!==false&&m.active!=='false'); }catch(_){}
+    render();return;
   }
   ms.form={name:'',price:'',category:STATE.categories[0]||''};ms.error='';
   const r=await sdb.get('menu',[],'sort_order');
