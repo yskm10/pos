@@ -121,7 +121,7 @@ details summary::-webkit-details-marker{display:none;}
 // (Supabaseクライアントは下のSURL/SKEY定義と一緒に初期化)
 let STATE = {
   view: 'login',
-  tables: [], menu: [], categories: [], shop: {name:'POSシステム'},
+  tables: [], menu: [], categories: [], categoryRows: [], shop: {name:'POSシステム'},
   sales: [], cashLogs: [], specialDays: {},
   selId: null,
   toasts: [],
@@ -572,6 +572,19 @@ async function custSubmitForm(){
   showToast(data.existing?(data.name+' さんは既に登録済みでした。お客様に設定しました'):(data.name+' さんを登録しました'));
 }
 
+// カテゴリーは表示順(sort_order、同値はid順)で保持する。STATE.categoriesは名前の配列(従来互換)、
+// STATE.categoryRowsはid付きの行(並べ替え保存用)
+function setCategories(rows){
+  const list=(Array.isArray(rows)?rows:[]).slice().sort((a,b)=>
+    ((Number(a.sort_order)||0)-(Number(b.sort_order)||0)) || ((Number(a.id)||0)-(Number(b.id)||0)));
+  STATE.categoryRows=list;
+  STATE.categories=list.map(r=>r.name);
+}
+async function reloadCategories(){
+  const r=await sdb.get('categories',[],'sort_order');
+  if(Array.isArray(r)) setCategories(r);
+}
+
 async function loadAll(){
   const [tr,mn,ca,sa,cl,sh] = await Promise.all([
     sdb.get('tables',[],'id'),
@@ -583,7 +596,7 @@ async function loadAll(){
   ]);
   STATE.tables     = Array.isArray(tr)?tr:[];
   STATE.menu       = Array.isArray(mn)?mn.filter(m=>m.active!==false&&m.active!=='false'):[];
-  STATE.categories = Array.isArray(ca)?ca.map(r=>r.name):[];
+  setCategories(ca);
   STATE.sales      = Array.isArray(sa)?sa:[];
   STATE.cashLogs   = Array.isArray(cl)?cl:[];
   if(Array.isArray(sh)&&sh[0]) STATE.shop = JSON.parse(sh[0].value);
@@ -2765,9 +2778,10 @@ function menuRecall(id){
 // ── カテゴリー設定シート ──
 function menuOpenCats(){ const ms=menuState(); ms.sheet='cats'; ms.error=''; render(); }
 function menuCatsSheetHTML(ms){
-  const rows=STATE.categories.map((c,i)=>{
+  const rows=STATE.categoryRows.map((r,i)=>{
+    const c=r.name;
     const n=STATE.menu.filter(m=>m.category===c).length;
-    return `<div class="mrecall"><span class="mname" style="color:var(--text);">${esc2(c)}</span><span style="color:var(--muted);font-size:14px;">${n}件</span><button class="btn-ghost" style="min-height:var(--tap);padding:0 14px;color:var(--danger);" onclick="menuDelCat(${i})">削除</button></div>`;
+    return `<div class="mrecall cat-sort-item" data-id="${r.id}" draggable="true"><span class="drag-handle" style="color:#5C7180;font-size:20px;cursor:grab;user-select:none;text-align:center;line-height:44px;min-width:32px;" title="ドラッグで並べ替え">⠿</span><span class="mname" style="color:var(--text);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc2(c)}</span><span style="color:var(--muted);font-size:14px;flex-shrink:0;">${n}件</span><button class="btn-ghost" style="min-height:var(--tap);padding:0 14px;color:var(--danger);flex-shrink:0;" onclick="menuDelCat(${i})">削除</button></div>`;
   }).join('');
   return `<div class="menu-overlay" onclick="if(event.target===this)menuCloseSheet()">
     <div class="menu-sheet" style="max-width:560px;">
@@ -2777,7 +2791,8 @@ function menuCatsSheetHTML(ms){
       </div>
       <div id="menu-sheet-body" style="padding:0 24px 24px;display:flex;flex-direction:column;gap:12px;overflow:auto;">
         ${ms.error?`<div style="color:#C62828;font-size:14px;padding:8px 12px;background:rgba(198,40,40,.1);border-radius:8px;">❌ ${ms.error}</div>`:''}
-        <div style="display:flex;flex-direction:column;gap:8px;">${rows||'<div style="color:var(--muted);">カテゴリーがありません</div>'}</div>
+        <div style="font-size:14px;color:var(--muted);">⠿ をドラッグして並べ替えると、その場で保存され、注文画面のカテゴリーの並びにも反映されます</div>
+        <div id="cat-sort-list" style="display:flex;flex-direction:column;gap:8px;">${rows||'<div style="color:var(--muted);">カテゴリーがありません</div>'}</div>
         <div style="display:flex;gap:8px;">
           <input id="new-cat-input" value="${esc2(ms.newCat)}" oninput="window._menuState.newCat=this.value" placeholder="新しいカテゴリー名" style="flex:1;">
           <button class="btn-primary" onclick="addCategory()">追加</button>
@@ -2788,8 +2803,109 @@ function menuCatsSheetHTML(ms){
   </div>`;
 }
 function menuDelCat(i){ deleteCategory(STATE.categories[i]); }
+
+// ── カテゴリーのドラッグ&ドロップ並べ替え ────────────────────
+// メニュー項目の並べ替え(initMenuSort)と同じ作法:
+// PC(マウス)はHTML5ネイティブD&D、タッチは⠿ハンドルからのみ開始
+let _catDragSrc = null;
+let _catTouchDragging = false;
+function reorderCats(srcItem, targetItem){
+  if(!srcItem || !targetItem || srcItem === targetItem) return;
+  const parent = targetItem.parentNode;
+  const items = [...parent.querySelectorAll('.cat-sort-item')];
+  const srcIdx = items.indexOf(srcItem);
+  const dstIdx = items.indexOf(targetItem);
+  if(srcIdx < dstIdx){
+    parent.insertBefore(srcItem, targetItem.nextSibling);
+  } else {
+    parent.insertBefore(srcItem, targetItem);
+  }
+  saveCatSortOrder(parent);
+}
+function initCatSort(){
+  const list=document.getElementById('cat-sort-list');
+  if(!list) return;
+  list.querySelectorAll('.cat-sort-item').forEach(item=>{
+    item.addEventListener('dragstart', e=>{
+      _catDragSrc = item;
+      e.dataTransfer.effectAllowed = 'move';
+      item.style.opacity = '0.4';
+    });
+    item.addEventListener('dragend', e=>{
+      item.style.opacity = '1';
+      list.querySelectorAll('.cat-sort-item').forEach(i=>i.style.borderColor='');
+    });
+    item.addEventListener('dragover', e=>{
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'move';
+      if(item !== _catDragSrc) item.style.borderColor = '#0073AD';
+    });
+    item.addEventListener('dragleave', e=>{ item.style.borderColor = ''; });
+    item.addEventListener('drop', e=>{
+      e.preventDefault();
+      if(!_catDragSrc || _catDragSrc === item) return;
+      item.style.borderColor = '';
+      reorderCats(_catDragSrc, item);
+    });
+    const handle = item.querySelector('.drag-handle');
+    if(handle){
+      handle.addEventListener('touchstart', e=>{
+        _catDragSrc = item;
+        _catTouchDragging = true;
+        item.style.opacity = '0.4';
+        e.preventDefault();
+      }, {passive:false});
+    }
+    item.addEventListener('touchmove', e=>{
+      if(!_catTouchDragging || _catDragSrc !== item) return;
+      e.preventDefault();
+      const t = e.touches[0];
+      const el = document.elementFromPoint(t.clientX, t.clientY);
+      const over = el ? el.closest('.cat-sort-item') : null;
+      list.querySelectorAll('.cat-sort-item').forEach(i=>i.style.borderColor='');
+      if(over && over !== _catDragSrc) over.style.borderColor = '#0073AD';
+    }, {passive:false});
+    item.addEventListener('touchend', e=>{
+      if(!_catTouchDragging || _catDragSrc !== item) return;
+      _catTouchDragging = false;
+      item.style.opacity = '1';
+      list.querySelectorAll('.cat-sort-item').forEach(i=>i.style.borderColor='');
+      const t = e.changedTouches[0];
+      const el = document.elementFromPoint(t.clientX, t.clientY);
+      const over = el ? el.closest('.cat-sort-item') : null;
+      if(over) reorderCats(_catDragSrc, over);
+      _catDragSrc = null;
+    });
+    item.addEventListener('touchcancel', e=>{
+      _catTouchDragging = false;
+      item.style.opacity = '1';
+      list.querySelectorAll('.cat-sort-item').forEach(i=>i.style.borderColor='');
+      _catDragSrc = null;
+    });
+  });
+}
+async function saveCatSortOrder(listEl){
+  const items = [...listEl.querySelectorAll('.cat-sort-item')];
+  // 全件に0からの連番を振る(従来は全件999だったため、初回並べ替えで正しい順序が入る)
+  const updates = items.map((el,i)=>({id:Number(el.dataset.id), sort_order:i}));
+  const prevRows = STATE.categoryRows;
+  const byId = {};
+  prevRows.forEach(r=>{ byId[r.id]=r; });
+  setCategories(updates.map(u=>({...byId[u.id], sort_order:u.sort_order})));
+  try{
+    await Promise.all(updates.map(u=>
+      sdb.update('categories',[['id','eq',u.id]],{sort_order:u.sort_order})
+    ));
+    showToast('カテゴリーの並び順を保存しました');
+  }catch(e){
+    showToast('保存失敗: '+e.message,'error');
+    try{ await reloadCategories(); }catch(_){ setCategories(prevRows); }
+    render();
+  }
+}
 function menuAfterRender(){
   initMenuSort();
+  initCatSort();
   const ms=window._menuState;
   const b=document.getElementById('menu-sheet-body');
   if(b && ms && ms.sheetScroll) b.scrollTop=ms.sheetScroll;
@@ -2804,11 +2920,11 @@ async function addCategoryImpl(){
   const name=((el?el.value:'')||(ms.newCat||'')).trim();
   if(!name){showToast('カテゴリー名を入力してください','error');return;}
   try{
-    await sdb.insert('categories',{name,sort_order:999});
+    const maxOrder=STATE.categoryRows.length?Math.max(...STATE.categoryRows.map(r=>Number(r.sort_order)||0)):0;
+    await sdb.insert('categories',{name,sort_order:maxOrder+1});
     ms.newCat='';ms.error='';
     if(el)el.value='';
-    const r=await sdb.get('categories',[],'sort_order');
-    if(Array.isArray(r))STATE.categories=r.map(c=>c.name);
+    await reloadCategories();
     showToast(name+' を追加しました');
     render();
   }catch(e){ms.error=e.message;render();}
@@ -2818,8 +2934,7 @@ async function deleteCategory(name){
   if(used>0){window._menuState.error=`「${name}」のメニューが${used}件あるため削除できません`;render();return;}
   confirm2(`カテゴリー「${name}」を削除しますか？`, async()=>{
     await sdb.delete('categories',[['name','eq',name]]);
-    const r=await sdb.get('categories',[],'sort_order');
-    if(Array.isArray(r))STATE.categories=r.map(c=>c.name);
+    await reloadCategories();
     render();
   });
 }
