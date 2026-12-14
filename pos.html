@@ -35,6 +35,20 @@ select option{background:var(--bg);}
 .btn-danger{background:var(--danger);color:#fff;min-height:var(--tap-main);padding:8px 16px;}
 .btn-success{background:var(--ok);color:#fff;min-height:var(--tap-main);padding:8px 16px;}
 .btn-info{background:var(--accent-ink);color:#fff;padding:8px 16px;}
+.mrow{display:grid;grid-template-columns:44px minmax(0,1fr) 190px 130px 28px;align-items:center;gap:8px;min-height:52px;padding:0 12px;border-bottom:1px solid var(--line);font-size:var(--fs-body);}
+.mrow.zebra{background:var(--card);} .mrow.sel{background:var(--accent-bg);}
+.mrow.menu-sort-item{cursor:pointer;}
+.mhead{min-height:40px;font-size:var(--fs-aux);font-weight:700;color:var(--muted);background:#fff;border-bottom:2px solid var(--line);}
+.mname{font-weight:700;color:var(--accent-ink);overflow-wrap:anywhere;}
+.mcat{color:var(--sub);} .mprice{text-align:right;font-weight:700;font-variant-numeric:tabular-nums;} .marrow{color:#8FA3B2;text-align:center;font-size:20px;}
+.mchk{width:28px;height:28px;border-radius:8px;border:2px solid #8FA3B2;background:#fff;display:inline-flex;align-items:center;justify-content:center;color:#fff;font-weight:800;margin-left:4px;}
+.mchk.on{background:var(--accent-solid);border-color:var(--accent-solid);}
+.menu-bar{position:sticky;bottom:0;z-index:50;display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:#fff;border-top:1px solid var(--line);padding:12px 0;margin-top:16px;}
+.menu-overlay{position:fixed;inset:0;background:rgba(28,43,51,.45);z-index:9000;display:flex;align-items:center;justify-content:center;padding:16px;}
+.menu-sheet{background:#fff;border-radius:16px;width:100%;max-width:680px;max-height:92vh;display:flex;flex-direction:column;box-shadow:0 12px 40px rgba(0,0,0,.25);}
+.mrecall{display:flex;align-items:center;gap:12px;min-height:56px;padding:6px 14px;background:var(--card);border:1px solid var(--line);border-radius:12px;}
+.mrecall .mname{flex:1;}
+@media(max-width:700px){.mrow{grid-template-columns:44px minmax(0,1fr) 96px 24px;}.mrow .mcat{display:none;}}
 .badge{border-radius:99px;padding:2px 10px;font-size:14px;font-weight:700;display:inline-block;}
 h2{color:#1C2B33;margin-bottom:20px;font-size:20px;}
 .grid-tables{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px;}
@@ -2489,68 +2503,296 @@ async function saveSortOrder(listEl){
   }
 }
 
+// ── メニュー管理(2026-12-14 作り直し) ─────────────────────────
+// 一覧(カテゴリータブ+検索の表) / 追加・編集シート / 前に出した料理から選ぶ / まとめて削除 / カテゴリー設定シート
+function menuState(){
+  if(!window._menuState) window._menuState={editId:null,form:{name:'',price:'',category:STATE.categories[0]||'',options:[]},newCat:'',error:'',showOptPanel:false,editingOpt:{name:'',type:'single',choices:[]},editingOptIdx:-1,newChoice:{label:'',price:0},
+    cat:'all',q:'',mode:'list',sel:[],sheet:null,sheetTab:'input',sheetAuto:false,deleted:null,rq:'',sheetScroll:0,_keep:false};
+  return window._menuState;
+}
+// 一覧に出すメニュー(タブ・検索を反映)。「すべて」はカテゴリー順に並べる
+function menuVisibleItems(ms){
+  const cats=STATE.categories;
+  let items;
+  if(ms.cat==='all'){
+    items=[];
+    cats.forEach(c=>STATE.menu.filter(m=>m.category===c).forEach(m=>items.push(m)));
+    STATE.menu.filter(m=>!cats.includes(m.category)).forEach(m=>items.push(m));
+  } else items=STATE.menu.filter(m=>m.category===ms.cat);
+  const k=menuNameKey(ms.q);
+  return k?items.filter(m=>menuNameKey(m.name).includes(k)):items;
+}
+function menuRowHTML(item,ms,idx){
+  const sort=ms.mode==='sort', sel=ms.mode==='select', on=sel&&ms.sel.includes(item.id);
+  const first = sort
+    ? `<span class="drag-handle" style="color:#5C7180;font-size:20px;cursor:grab;user-select:none;text-align:center;line-height:44px;" title="ドラッグで並べ替え">⠿</span>`
+    : sel ? `<span class="mchk${on?' on':''}">${on?'✓':''}</span>` : `<span></span>`;
+  return `<div class="mrow menu-sort-item${on?' sel':''}${idx%2?'':' zebra'}" data-id="${item.id}" data-cat="${esc2(item.category)}" data-key="${esc2(menuNameKey(item.name))}" ${sort?'draggable="true"':''} ${sort?'':`onclick="menuRowTap(${item.id})"`}>
+    ${first}
+    <span class="mname">${esc2(item.name)}</span>
+    <span class="mcat">${esc2(item.category)}</span>
+    <span class="mprice">${fmt(item.price)}</span>
+    <span class="marrow">${(!sort&&!sel)?'›':''}</span>
+  </div>`;
+}
+function menuBarHTML(){
+  const ms=menuState();
+  if(ms.mode==='select'){
+    const n=ms.sel.length;
+    return `<div style="flex:1;font-size:18px;font-weight:700;">${n}件を選択中</div>
+      <button class="btn-ghost" onclick="menuSelClear()" ${n?'':'disabled'}>選択を解除</button>
+      <button class="btn-danger" onclick="menuBulkDelete()" ${n?'':'disabled'}>${n}件を削除</button>`;
+  }
+  if(ms.mode==='sort'){
+    return `<div style="flex:1;font-size:14px;color:#5C7180;">⠿ をドラッグして並べ替えると、その場で保存されます。終わったら「並べ替えを終わる」を押してください</div>`;
+  }
+  return `<button class="btn-primary" onclick="menuOpenNew()">＋ メニューを追加</button>
+    <button class="btn-ghost" onclick="menuOpenCats()" style="min-height:var(--tap-main);">カテゴリー設定</button>
+    <div style="flex:1;text-align:right;font-size:14px;color:#5C7180;">削除しても売上の記録は残ります。削除から3か月たつと完全に消えます</div>`;
+}
+function menuCountText(ms){
+  const total=menuVisibleItems(ms).length;
+  const base = ms.cat==='all' ? STATE.menu.length : STATE.menu.filter(m=>m.category===ms.cat).length;
+  return ms.q ? `${total}件が見つかりました(全${base}件)` : `${total}件`;
+}
 function viewMenu(){
-  if(!window._menuState) window._menuState={editId:null,form:{name:'',price:'',category:STATE.categories[0]||'',options:[]},newCat:'',error:'',showOptPanel:false,editingOpt:{name:'',type:'single',choices:[]},editingOptIdx:-1,newChoice:{label:'',price:0}};
-  const ms=window._menuState;
-  const catTags=STATE.categories.map(c=>`
-    <div style="display:flex;align-items:center;gap:4px;background:#E3F2FB;border-radius:8px;padding:5px 10px;border:1px solid #D9E6EF;">
-      <span style="color:#1C2B33;font-size:14px;font-weight:600;">${c}</span>
-      <button onclick="deleteCategory('${c}')" style="background:none;border:none;color:#C62828;font-size:16px;line-height:1;padding:0 2px;">✕</button>
-    </div>`).join('');
-
-  const catOptions=STATE.categories.map(c=>`<option value="${c}" ${ms.form.category===c?'selected':''}>${c}</option>`).join('');
-
-  const menuItems=STATE.categories.map(cat=>{
-    const items=STATE.menu.filter(m=>m.category===cat);
-    if(!items.length)return'';
-    const cards=items.map((item,idx)=>`
-      <div class="card menu-sort-item" data-id="${item.id}" data-cat="${cat}" draggable="true"
-        style="padding:14px 16px;display:flex;justify-content:space-between;align-items:center;cursor:default;transition:opacity .2s,border-color .2s;">
-        <div style="display:flex;align-items:center;gap:10px;">
-          <span class="drag-handle" style="color:#D9E6EF;font-size:18px;cursor:grab;user-select:none;padding:0 4px;" title="ドラッグで並べ替え">⠿</span>
-          <div>
-            <div style="color:#1C2B33;font-weight:700;">${item.name}</div>
-            <div style="color:#0073AD;font-weight:800;font-size:16px;">${fmt(item.price)}</div>
-          </div>
-        </div>
-        <div style="display:flex;gap:6px;">
-          <button class="btn-ghost" onclick="editMenuItem(${item.id})" style="padding:6px 10px;font-size:14px;">編集</button>
-          <button class="btn-danger" onclick="deleteMenuItem(${item.id})" style="padding:6px 10px;font-size:14px;">削除</button>
-        </div>
-      </div>`).join('');
-    return `<div style="margin-bottom:20px;">
-      <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;">
-        <div style="color:#5C7180;font-size:14px;font-weight:700;">${cat}</div>
-        <div style="color:#5C7180;font-size:14px;">← ドラッグで並べ替え</div>
-      </div>
-      <div class="menu-sort-list" data-cat="${cat}" style="display:flex;flex-direction:column;gap:8px;">${cards}</div>
-    </div>`;
-  }).join('');
-
-  return `<div><h2>メニュー管理</h2>
-    ${ms.error?`<div style="color:#C62828;font-size:14px;margin-bottom:12px;padding:8px 12px;background:rgba(198,40,40,.1);border-radius:8px;">❌ ${ms.error}</div>`:''}
-    <div class="card" style="margin-bottom:20px;">
-      <div style="color:#0072B0;font-weight:700;font-size:16px;margin-bottom:14px;">🏷 カテゴリー管理</div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">${catTags}</div>
-      <div style="display:flex;gap:8px;">
-        <input id="new-cat-input" value="${ms.newCat}" oninput="window._menuState.newCat=this.value" placeholder="新しいカテゴリー名" style="flex:1;">
-        <button class="btn-ghost" onclick="addCategory()" style="padding:8px 16px;">追加</button>
-      </div>
+  const ms=menuState();
+  const cats=STATE.categories;
+  if(ms.cat!=='all' && !cats.includes(ms.cat)) ms.cat='all';
+  const items=menuVisibleItems(ms);
+  const tab=(idx,label,n)=>{
+    const on=(idx===-1?ms.cat==='all':ms.cat===cats[idx]);
+    return `<button onclick="menuSetCat(${idx})" style="min-height:var(--tap);padding:0 16px;border-radius:22px;border:1px solid ${on?'var(--accent-solid)':'var(--line)'};background:${on?'var(--accent-solid)':'#fff'};color:${on?'#fff':'var(--sub)'};font-weight:700;white-space:nowrap;">${esc2(label)} <span style="font-size:14px;font-weight:500;${on?'':'color:var(--muted)'}">${n}</span></button>`;
+  };
+  const tabs=tab(-1,'すべて',STATE.menu.length)+cats.map((c,i)=>tab(i,c,STATE.menu.filter(m=>m.category===c).length)).join('');
+  const sort=ms.mode==='sort', sel=ms.mode==='select';
+  const rows=items.length ? items.map((it,i)=>menuRowHTML(it,ms,i)).join('') : `<div style="padding:32px 16px;text-align:center;color:var(--muted);">該当するメニューがありません</div>`;
+  return `<div style="padding-bottom:96px;">
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px;flex-wrap:wrap;">
+      <h2 style="flex:1;margin:0;min-width:140px;">メニュー管理</h2>
+      <button class="btn-ghost" onclick="menuToggleMode('sort')" style="${sort?'background:var(--accent-bg);border-color:var(--accent-solid);':''}">⇅ ${sort?'並べ替えを終わる':'並べ替え'}</button>
+      <button class="btn-ghost" onclick="menuToggleMode('select')" style="${sel?'background:var(--accent-bg);border-color:var(--accent-solid);':''}">${sel?'選択を終わる':'まとめて削除'}</button>
     </div>
-    <div class="card" style="margin-bottom:20px;">
+    ${ms.error&&!ms.sheet?`<div style="color:#C62828;font-size:14px;margin-bottom:12px;padding:8px 12px;background:rgba(198,40,40,.1);border-radius:8px;">❌ ${ms.error}</div>`:''}
+    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px;">${tabs}</div>
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;">
+      <span style="font-size:20px;">🔍</span>
+      <input id="menu-search" type="search" value="${esc2(ms.q)}" placeholder="${sort?'並べ替え中は検索できません':'メニュー名で絞り込み(入力するだけで絞られます)'}" ${sort?'disabled':''} oninput="menuSearch(this.value)" style="flex:1;">
+    </div>
+    <div id="menu-count" style="font-size:14px;color:var(--muted);margin-bottom:6px;">${menuCountText(ms)}${sort?'・同じカテゴリーの中だけ並べ替えできます':''}</div>
+    <div style="border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#fff;">
+      <div class="mrow mhead"><span></span><span>メニュー名</span><span class="mcat">カテゴリー</span><span style="text-align:right;">価格</span><span></span></div>
+      <div id="menu-rows" class="${sort?'menu-sort-list':''}" data-cat="${sort?esc2(ms.cat):''}">${rows}</div>
+    </div>
+    <div id="menu-bar" class="menu-bar">${menuBarHTML()}</div>
+    ${ms.sheet==='open'?menuSheetHTML(ms):''}${ms.sheet==='cats'?menuCatsSheetHTML(ms):''}
+  </div>`;
+}
+function menuSetCat(i){
+  const ms=menuState();
+  ms.cat = i<0 ? 'all' : STATE.categories[i];
+  if(ms.mode==='sort' && ms.cat==='all') ms.mode='list';
+  ms.sel=[]; render();
+}
+function menuToggleMode(m){
+  const ms=menuState();
+  if(ms.mode===m){ ms.mode='list'; ms.sel=[]; render(); return; }
+  if(m==='sort'){
+    if(ms.cat==='all'){ showToast('並べ替えは、上のカテゴリーを1つ選んでから押してください','error'); return; }
+    ms.q='';
+  }
+  ms.mode=m; ms.sel=[]; render();
+}
+// 検索は画面全体を描き直さず、行の表示/非表示だけを切り替える(入力中にキーボードが閉じないように)
+function menuSearch(v){
+  const ms=menuState(); ms.q=v;
+  const k=menuNameKey(v);
+  document.querySelectorAll('#menu-rows .mrow').forEach(r=>{ r.style.display = (!k || (r.dataset.key||'').includes(k)) ? '' : 'none'; });
+  const c=document.getElementById('menu-count'); if(c) c.textContent=menuCountText(ms);
+}
+function menuRowTap(id){
+  const ms=menuState();
+  if(ms.mode==='select'){
+    const i=ms.sel.indexOf(id);
+    if(i>=0) ms.sel.splice(i,1); else ms.sel.push(id);
+    const row=document.querySelector(`#menu-rows .mrow[data-id="${id}"]`);
+    if(row){ const on=ms.sel.includes(id); row.classList.toggle('sel',on); const c=row.querySelector('.mchk'); if(c){ c.classList.toggle('on',on); c.textContent=on?'✓':''; } }
+    const bar=document.getElementById('menu-bar'); if(bar) bar.innerHTML=menuBarHTML();
+    return;
+  }
+  editMenuItem(id);
+}
+function menuSelClear(){ const ms=menuState(); ms.sel=[]; render(); }
+async function menuReload(){
+  const ms=menuState();
+  const r=await sdb.get('menu',[],'sort_order');
+  if(Array.isArray(r)){
+    STATE.menu=r.filter(m=>m.active!==false&&m.active!=='false');
+    ms.deleted=r.filter(m=>m.active===false||m.active==='false');
+  }
+}
+function menuBulkDelete(){
+  const ms=menuState();
+  const ids=ms.sel.slice();
+  if(!ids.length) return;
+  const names=ids.slice(0,5).map(id=>{const m=STATE.menu.find(x=>x.id===id);return m?esc2(m.name):'';}).filter(Boolean).join('、');
+  confirm2(`${ids.length}件のメニューを削除しますか？<br><span style="font-size:14px;color:#5C7180;">${names}${ids.length>5?' ほか':''}<br>削除から3か月は「前に出した料理から選ぶ」で呼び戻せます。</span>`, ()=>guardBusy('menuBulkDelete', async()=>{
+    try{
+      await sdb.update('menu',[['id','in','('+ids.join(',')+')']],{active:false});
+      await menuReload();
+      ms.sel=[]; ms.mode='list'; ms.error='';
+      showToast(ids.length+'件を削除しました');
+    }catch(e){ ms.error='削除に失敗しました: '+esc2((e&&e.message)||e); }
+    render();
+  }));
+}
+
+// ── 追加・編集シート ──
+function menuSheetHTML(ms){
+  const isNew=!ms.editId;
+  const catOptions=STATE.categories.map(c=>`<option value="${esc2(c)}" ${ms.form.category===c?'selected':''}>${esc2(c)}</option>`).join('');
+  const tabBtn=(k,label)=>{const on=ms.sheetTab===k;return `<button onclick="menuSheetTab('${k}')" style="min-height:var(--tap);padding:0 16px;border-radius:22px;border:1px solid ${on?'var(--accent-solid)':'var(--line)'};background:${on?'var(--accent-solid)':'#fff'};color:${on?'#fff':'var(--sub)'};font-weight:700;">${label}</button>`;};
+  const recall = isNew && ms.sheetTab==='recall';
+  const body = recall ? `
+      <label style="display:flex;align-items:center;gap:8px;"><span style="font-size:20px;">🔍</span>
+        <input id="menu-recall-inp" type="search" value="${esc2(ms.rq)}" oninput="menuRecallSearch(this.value)" placeholder="料理名で探す(空欄なら最近削除したものを表示)"></label>
+      <div style="font-size:14px;color:var(--muted);">削除して3か月以内の料理から選べます。「呼び戻す」を押すと、前回の名前・価格のまま注文できる状態に戻ります(価格はあとから編集できます)</div>
+      <div id="menu-recall-list" style="display:flex;flex-direction:column;gap:8px;">${menuRecallListHTML(ms)}</div>`
+    : `
       <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;">
-        <div><div style="color:#5C7180;font-size:14px;margin-bottom:4px;">カテゴリー</div>
-          <select id="menu-cat-sel" onchange="window._menuState.form.category=this.value" style="width:auto;">${catOptions}</select>
-        </div>
-        <div style="flex:1;min-width:140px;"><div style="color:#5C7180;font-size:14px;margin-bottom:4px;">メニュー名</div><input id="menu-name-inp" value="${ms.form.name}" oninput="window._menuState.form.name=this.value" placeholder="例: 餃子"></div>
-        <div style="width:120px;"><div style="color:#5C7180;font-size:14px;margin-bottom:4px;">価格（円）</div><input id="menu-price-inp" type="number" value="${ms.form.price}" oninput="window._menuState.form.price=this.value" placeholder="500"></div>
-        <button class="btn-primary" onclick="saveMenuItem()" style="padding:8px 16px;">${ms.editId?'更新':'追加'}</button>
-        <button class="btn-ghost" onclick="window._menuState.showOptPanel=!window._menuState.showOptPanel;render()" style="padding:8px 16px;">⚙️ オプション${ms.form.options&&ms.form.options.length>0?' ('+ms.form.options.length+')':''}</button>
-        ${ms.editId?`<button class="btn-ghost" onclick="window._menuState.editId=null;window._menuState.form={name:'',price:'',category:STATE.categories[0]||'',options:[]};window._menuState.showOptPanel=false;render()" style="padding:8px 16px;">取消</button>`:''}
+        <div style="flex:1;min-width:200px;"><div style="color:var(--muted);font-size:14px;margin-bottom:4px;">メニュー名</div><input id="menu-name-inp" value="${esc2(ms.form.name)}" oninput="window._menuState.form.name=this.value" placeholder="例: 餃子"></div>
+        <div style="width:140px;"><div style="color:var(--muted);font-size:14px;margin-bottom:4px;">価格（円）</div><input id="menu-price-inp" type="number" inputmode="numeric" value="${esc2(ms.form.price)}" oninput="window._menuState.form.price=this.value" placeholder="500"></div>
       </div>
+      <div><button class="btn-ghost" onclick="window._menuState.showOptPanel=!window._menuState.showOptPanel;render()">⚙️ オプション${ms.form.options&&ms.form.options.length>0?' ('+ms.form.options.length+')':''}</button></div>
       ${ms.showOptPanel?optionPanel(ms):''}
+      <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:4px;">
+        ${isNew?'':`<button class="btn-danger" onclick="deleteMenuItem(${ms.editId})">削除</button>`}
+        <div style="flex:1;"></div>
+        ${isNew?`<button class="btn-ghost" style="min-height:var(--tap-main);" onclick="saveMenuItem(true)">登録して続けて追加</button>`:''}
+        <button class="btn-primary" onclick="saveMenuItem(false)">${isNew?'登録して閉じる':'更新して閉じる'}</button>
+      </div>`;
+  return `<div class="menu-overlay" onclick="if(event.target===this)menuCloseSheet()">
+    <div class="menu-sheet">
+      <div style="display:flex;align-items:center;gap:12px;padding:20px 24px 12px;">
+        <h3 style="flex:1;font-size:20px;">${isNew?'新規メニュー':'メニューを編集'}</h3>
+        <button class="btn-ghost" onclick="menuCloseSheet()">閉じる</button>
+      </div>
+      <div id="menu-sheet-body" onscroll="window._menuState.sheetScroll=this.scrollTop" style="padding:0 24px 24px;display:flex;flex-direction:column;gap:14px;overflow:auto;">
+        ${ms.error?`<div style="color:#C62828;font-size:14px;padding:8px 12px;background:rgba(198,40,40,.1);border-radius:8px;">❌ ${ms.error}</div>`:''}
+        <div><div style="color:var(--muted);font-size:14px;margin-bottom:4px;">カテゴリー</div>
+          <select id="menu-cat-sel" onchange="menuSheetCat(this.value)">${catOptions}</select></div>
+        ${isNew?`<div style="display:flex;gap:10px;flex-wrap:wrap;">${tabBtn('recall','前に出した料理から選ぶ')}${tabBtn('input','新しく入力する')}</div>`:''}
+        ${body}
+      </div>
     </div>
-    ${menuItems}</div>`;
+  </div>`;
+}
+function menuRecallCandidates(ms){
+  if(!Array.isArray(ms.deleted)) return null;
+  const k=menuNameKey(ms.rq);
+  const cat=ms.form.category;
+  const seen={}; const out=[];
+  const sorted=ms.deleted.filter(m=>m.category===cat).slice().sort((a,b)=>{
+    const da=a.deleted_at?Date.parse(a.deleted_at):0, db=b.deleted_at?Date.parse(b.deleted_at):0;
+    return (db-da)||(b.id-a.id);
+  });
+  for(const m of sorted){
+    const nk=menuNameKey(m.name);
+    if(k && !nk.includes(k)) continue;
+    // すでに同じ名前・同じ価格で有効なメニューがある(呼び戻すと二重になる)ものは出さない
+    if(STATE.menu.some(a=>a.category===m.category && menuNameKey(a.name)===nk && Number(a.price)===Number(m.price))) continue;
+    const key=nk+'|'+m.price; // 同じ名前・価格の削除済みは新しい1件にまとめる
+    if(seen[key]) continue; seen[key]=1;
+    out.push(m);
+  }
+  return out;
+}
+function menuRecallListHTML(ms){
+  const c=menuRecallCandidates(ms);
+  if(c===null) return `<div style="padding:16px;color:var(--muted);">読み込み中…</div>`;
+  if(!c.length) return `<div style="padding:16px;color:var(--muted);">${ms.rq?'見つかりませんでした。「新しく入力する」から登録してください':'このカテゴリーに、呼び戻せる削除済みメニューはありません'}</div>`;
+  return c.slice(0,30).map(m=>`<div class="mrecall"><span class="mname" style="color:var(--text);">${esc2(m.name)}</span><span class="mprice">${fmt(m.price)}</span><button class="btn-primary" style="min-height:var(--tap);padding:0 16px;" onclick="menuRecall(${m.id})">呼び戻す</button></div>`).join('')+(c.length>30?`<div style="font-size:14px;color:var(--muted);padding:4px;">ほか${c.length-30}件(名前で絞り込めます)</div>`:'');
+}
+function menuRecallSearch(v){
+  const ms=menuState(); ms.rq=v;
+  const el=document.getElementById('menu-recall-list'); if(el) el.innerHTML=menuRecallListHTML(ms);
+}
+function menuSheetTab(k){ const ms=menuState(); ms.sheetTab=k; ms.sheetAuto=false; ms.error=''; render(); }
+function menuSheetCat(v){
+  const ms=menuState(); ms.form.category=v;
+  if(ms.sheetAuto && !ms.editId){ const c=menuRecallCandidates(ms); ms.sheetTab=(c&&c.length)?'recall':'input'; }
+  render();
+}
+function menuResetForm(){
+  const ms=menuState();
+  ms.editId=null; ms.form={name:'',price:'',category:ms.form.category||STATE.categories[0]||'',options:[]};
+  ms.showOptPanel=false; ms.editingOpt={name:'',type:'single',choices:[]}; ms.editingOptIdx=-1; ms.newChoice={label:'',price:0};
+  ms.error='';
+}
+function menuCloseSheet(){ const ms=menuState(); menuResetForm(); ms.sheet=null; ms.rq=''; ms.sheetScroll=0; render(); }
+function menuOpenNew(){
+  const ms=menuState();
+  menuResetForm();
+  ms.form.category = (ms.cat!=='all' && STATE.categories.includes(ms.cat)) ? ms.cat : (STATE.categories[0]||'');
+  ms.sheet='open'; ms.sheetTab='input'; ms.sheetAuto=true; ms.rq=''; ms.sheetScroll=0; ms.deleted=null;
+  render();
+  menuReload().then(()=>{
+    if(ms.sheet==='open' && !ms.editId && ms.sheetAuto){ const c=menuRecallCandidates(ms); ms.sheetTab=(c&&c.length)?'recall':'input'; }
+    if(ms.sheet==='open') render();
+  }).catch(()=>{ ms.deleted=[]; if(ms.sheet==='open') render(); });
+}
+function menuRecall(id){
+  guardBusy('menuRecall', async()=>{
+    const ms=menuState();
+    const item=(ms.deleted||[]).find(m=>m.id===id);
+    if(!item) return;
+    const sameCat=STATE.menu.filter(m=>m.category===item.category);
+    const maxOrder=sameCat.length?Math.max(...sameCat.map(m=>Number(m.sort_order)||0)):0;
+    try{
+      await sdb.update('menu',[['id','eq',id]],{active:true,sort_order:maxOrder+1});
+      await menuReload();
+      ms.error='';
+      showToast(`「${item.name}」を呼び戻しました`);
+    }catch(e){
+      const msg=String((e&&e.message)||e);
+      ms.error=/menu_active_unique|duplicate key/i.test(msg)?`「${esc2(item.name)}」は、すでに同じ価格で登録されています。一覧を読み直しました。`:'呼び戻しに失敗しました: '+esc2(msg);
+      try{ await menuReload(); }catch(_){}
+    }
+    render();
+  });
+}
+
+// ── カテゴリー設定シート ──
+function menuOpenCats(){ const ms=menuState(); ms.sheet='cats'; ms.error=''; render(); }
+function menuCatsSheetHTML(ms){
+  const rows=STATE.categories.map((c,i)=>{
+    const n=STATE.menu.filter(m=>m.category===c).length;
+    return `<div class="mrecall"><span class="mname" style="color:var(--text);">${esc2(c)}</span><span style="color:var(--muted);font-size:14px;">${n}件</span><button class="btn-ghost" style="min-height:var(--tap);padding:0 14px;color:var(--danger);" onclick="menuDelCat(${i})">削除</button></div>`;
+  }).join('');
+  return `<div class="menu-overlay" onclick="if(event.target===this)menuCloseSheet()">
+    <div class="menu-sheet" style="max-width:560px;">
+      <div style="display:flex;align-items:center;gap:12px;padding:20px 24px 12px;">
+        <h3 style="flex:1;font-size:20px;">カテゴリー設定</h3>
+        <button class="btn-ghost" onclick="menuCloseSheet()">閉じる</button>
+      </div>
+      <div id="menu-sheet-body" style="padding:0 24px 24px;display:flex;flex-direction:column;gap:12px;overflow:auto;">
+        ${ms.error?`<div style="color:#C62828;font-size:14px;padding:8px 12px;background:rgba(198,40,40,.1);border-radius:8px;">❌ ${ms.error}</div>`:''}
+        <div style="display:flex;flex-direction:column;gap:8px;">${rows||'<div style="color:var(--muted);">カテゴリーがありません</div>'}</div>
+        <div style="display:flex;gap:8px;">
+          <input id="new-cat-input" value="${esc2(ms.newCat)}" oninput="window._menuState.newCat=this.value" placeholder="新しいカテゴリー名" style="flex:1;">
+          <button class="btn-primary" onclick="addCategory()">追加</button>
+        </div>
+        <div style="font-size:14px;color:var(--muted);">メニューが入っているカテゴリーは削除できません</div>
+      </div>
+    </div>
+  </div>`;
+}
+function menuDelCat(i){ deleteCategory(STATE.categories[i]); }
+function menuAfterRender(){
+  initMenuSort();
+  const ms=window._menuState;
+  const b=document.getElementById('menu-sheet-body');
+  if(b && ms && ms.sheetScroll) b.scrollTop=ms.sheetScroll;
 }
 
 async function addCategory(){
@@ -2581,7 +2823,8 @@ async function deleteCategory(name){
     render();
   });
 }
-async function saveMenuItem(){
+async function saveMenuItem(keep){
+  menuState()._keep=!!keep;
   return guardBusy('saveMenuItem', ()=>saveMenuItemImpl(false));
 }
 // メニュー名の比較用: 全角/半角・大文字小文字・空白の違いを無視する(DBの二重登録禁止インデックスと同じ考え方)
@@ -2608,8 +2851,10 @@ async function saveMenuItemImpl(force){
   }
   ms.error='';
   const opts=ms.form.options||[];
+  const wasEdit=!!ms.editId;
+  const savedName=ms.form.name;
   try{
-    if(ms.editId){await sdb.update('menu',[['id','eq',ms.editId]],{category:ms.form.category,name:ms.form.name,price:priceNum,options_json:JSON.stringify(opts)});ms.editId=null;}
+    if(ms.editId){await sdb.update('menu',[['id','eq',ms.editId]],{category:ms.form.category,name:ms.form.name,price:priceNum,options_json:JSON.stringify(opts)});}
     else{
       // 新規メニューは同じカテゴリー内の一番下(既存の最大sort_order+1)に追加する
       const sameCat = STATE.menu.filter(m=>m.category===ms.form.category);
@@ -2621,28 +2866,42 @@ async function saveMenuItemImpl(force){
     // DBの二重登録禁止(menu_active_unique)に当たった場合: 他の端末で先に登録された等
     if(/menu_active_unique|duplicate key/i.test(msg)){ ms.error=`「${esc2(ms.form.name)}」は、すでに同じカテゴリー・同じ価格で登録されています(ほかの端末で登録された可能性があります)。一覧を読み直しました。`; }
     else { ms.error='保存に失敗しました: '+esc2(msg); }
-    try{ const r0=await sdb.get('menu',[],'sort_order'); if(Array.isArray(r0))STATE.menu=r0.filter(m=>m.active!==false&&m.active!=='false'); }catch(_){}
+    try{ await menuReload(); }catch(_){}
     render();return;
   }
-  ms.form={name:'',price:'',category:STATE.categories[0]||''};ms.error='';
-  const r=await sdb.get('menu',[],'sort_order');
-  if(Array.isArray(r))STATE.menu=r.filter(m=>m.active!==false&&m.active!=='false');
-  render();
+  try{ await menuReload(); }catch(_){}
+  if(!wasEdit && ms._keep){
+    // 「登録して続けて追加」: シートは開いたまま、名前と価格だけ空にする(カテゴリーはそのまま)
+    ms.form.name='';ms.form.price='';ms.form.options=[];ms.showOptPanel=false;ms.error='';
+    showToast(`「${savedName}」を登録しました`);
+    render();
+    setTimeout(()=>{const e=document.getElementById('menu-name-inp'); if(e)e.focus();},50);
+  } else {
+    menuCloseSheet();
+    showToast(wasEdit?`「${savedName}」を更新しました`:`「${savedName}」を登録しました`);
+  }
 }
 function editMenuItem(id){
+  const ms=menuState();
   const item=STATE.menu.find(m=>m.id===id);
-  const opts=item.options_json?JSON.parse(item.options_json):[];
-  window._menuState.editId=id;
-  window._menuState.form={name:item.name,price:String(item.price),category:item.category,options:opts};
-  window._menuState.showOptPanel=true;
+  if(!item) return;
+  let opts=[]; try{ opts=item.options_json?JSON.parse(item.options_json):[]; }catch(_){}
+  ms.editId=id;
+  ms.form={name:item.name,price:String(item.price),category:item.category,options:opts};
+  ms.showOptPanel=false; ms.editingOptIdx=-1; ms.editingOpt={name:'',type:'single',choices:[]};
+  ms.sheet='open'; ms.sheetTab='input'; ms.sheetAuto=false; ms.sheetScroll=0; ms.error='';
   render();
 }
 async function deleteMenuItem(id){
   const item=STATE.menu.find(m=>m.id===id);
-  confirm2(`「${item?item.name:'このメニュー'}」を削除しますか？`, async()=>{
-    await sdb.update('menu',[['id','eq',id]],{active:false});
-    const r=await sdb.get('menu',[],'sort_order');
-    if(Array.isArray(r))STATE.menu=r.filter(m=>m.active!==false&&m.active!=='false');render();
+  confirm2(`「${item?esc2(item.name):'このメニュー'}」を削除しますか？<br><span style="font-size:14px;color:#5C7180;">削除から3か月は「前に出した料理から選ぶ」で呼び戻せます。</span>`, async()=>{
+    const ms=menuState();
+    try{
+      await sdb.update('menu',[['id','eq',id]],{active:false});
+      await menuReload();
+      menuCloseSheet();
+      showToast('削除しました');
+    }catch(e){ ms.error='削除に失敗しました: '+esc2((e&&e.message)||e); render(); }
   });
 }
 
@@ -2926,7 +3185,7 @@ function render(){
 
   document.getElementById('app').innerHTML=header+`<main>${mainHTML}</main><div id="toast-area"></div>`;
   // メニュー管理画面ならドラッグ&ドロップを初期化
-  if(STATE.view==='menu') requestAnimationFrame(initMenuSort);
+  if(STATE.view==='menu') requestAnimationFrame(menuAfterRender);
   // レジ金画面を開いている間は、日付またぎ等に自動追従できるよう定期的に再描画する
   scheduleAutoRefresh();
 }
