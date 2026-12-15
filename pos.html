@@ -141,9 +141,18 @@ const DENOMS = [
 
 const emptyDenoms = () => Object.fromEntries(DENOMS.map(d=>[d.v,'']));
 const denomTotal = c => DENOMS.reduce((s,d)=>s+d.v*(Number(c[d.v])||0),0);
-const calcSub   = o => o.reduce((s,i)=>s+i.price*i.qty,0);
-const calcTax   = s => Math.floor(s*0.1);
-const calcTotal = s => s+calcTax(s);
+// 税込フラグ対応(2026-12-15): 明細の taxIncluded が true の商品は price が税込価格、その他は税別価格。
+// 税別分は従来どおり小計に10%加算(既存商品の会計金額は変わらない)、税込分はそのまま加算する。
+// 消費税は合計から1回だけ算出し、subtotal は常に税抜額(subtotal+tax=total)。
+const calcOrder = o => {
+  let excl=0, incl=0;
+  (o||[]).forEach(i=>{ const amt=(Number(i.price)||0)*(Number(i.qty)||0); if(i.taxIncluded) incl+=amt; else excl+=amt; });
+  const total = incl + excl + Math.floor(excl*0.1);
+  const tax = Math.floor(total*10/110);
+  return {subtotal: total-tax, tax, total};
+};
+// 明細1点の税込単価(表示・保存用。税別商品は単価に10%加算した概算)
+const unitIncl = i => i.taxIncluded ? (Number(i.price)||0) : (Number(i.price)||0) + Math.floor((Number(i.price)||0)*0.1);
 const fmt       = n => '\uFFE5'+Number(n).toLocaleString();
 const todayStr  = () => businessDateStr();
 // 営業日基準の日付を返す（AM7:00を境に日付が切り替わる。例: 深夜3時の売上は前日扱い）
@@ -781,7 +790,7 @@ function viewTables(){
       ${badge(t.status, color)}
       ${t.status!=='空席'?`<div style="color:#5C7180;font-size:14px;margin-top:6px;">${elapsed(t.opened_at)}</div>`:''}
       ${(custReady()&&t.customer_id&&t.status!=='空席')?`<div style="color:#6D4FC2;font-size:14px;font-weight:700;margin-top:4px;">👤 ${esc2(custName(t.customer_id))}</div>`:''}
-      ${t.status!=='空席'?`<div style="color:#0073AD;font-size:14px;margin-top:4px;font-weight:700;">${fmt(calcTotal(calcSub(order)))}</div>`:''}
+      ${t.status!=='空席'?`<div style="color:#0073AD;font-size:14px;margin-top:4px;font-weight:700;">${fmt(calcOrder(order).total)}</div>`:''}
       ${resvOfTable(t.id).slice(0,2).map(r=>`<div onclick="event.stopPropagation();arriveResv('${r.id}','${t.id}')" style="cursor:pointer;margin-top:6px;padding:3px 6px;background:rgba(96,165,250,.15);border-left:3px solid #0072B0;border-radius:4px;color:#0072B0;font-size:14px;font-weight:700;line-height:1.35;">📅 ${minHM(r.start_min)} ${esc2(r.guest_name||'')}様 ${r.party_size}名${r.kind==='course'?'・コース':r.kind==='private'?'・貸切':''} <span style="font-weight:400;opacity:.8;">▸来店</span></div>`).join('')}
       ${resetBtn}
     </div>`;
@@ -817,14 +826,14 @@ function viewOrder(){
   const filtered = cat==='すべて'?STATE.menu:STATE.menu.filter(m=>m.category===cat);
   const pending  = order.filter(o=>!o.served);
   const served   = order.filter(o=>o.served);
-  const sub      = calcSub(order);
+  const {subtotal:sub, tax:orderTax, total:orderTotal} = calcOrder(order);
 
   const catBtns = cats.map(c=>`<button class="cat-btn ${cat===c?'active':''}" onclick="setOrderCat('${c}')">${c}</button>`).join('');
   const menuItems = filtered.map(item=>`
     <div class="menu-item" onclick="addItem(${item.id})" data-id="${item.id}">
       <div style="font-size:14px;color:#5C7180;margin-bottom:4px;">${item.category}</div>
       <div style="color:#1C2B33;font-weight:700;font-size:16px;margin-bottom:6px;">${item.name}</div>
-      <div style="color:#0073AD;font-weight:800;">${fmt(item.price)}</div>
+      <div style="color:#0073AD;font-weight:800;">${fmt(item.price)}${item.tax_included?'<span style="font-size:12px;color:#5C7180;font-weight:600;margin-left:4px;">税込</span>':''}</div>
     </div>`).join('');
 
   const pendingRows = pending.map(item=>`
@@ -832,7 +841,7 @@ function viewOrder(){
       <div style="flex:1;">
         <div style="color:#1C2B33;font-size:14px;font-weight:600;">${item.name}</div>
         ${item.selectedOpts&&item.selectedOpts.length>0?`<div style="color:#0073AD;font-size:14px;">${item.selectedOpts.map(o=>o.chosen.map(c=>c.label).join('/')).join(' · ')}</div>`:''}
-        <div style="color:#5C7180;font-size:14px;">${fmt(item.price)} × ${item.qty}</div>
+        <div style="color:#5C7180;font-size:14px;">${fmt(item.price)}${item.taxIncluded?'（税込）':''} × ${item.qty}</div>
       </div>
       <div style="display:flex;gap:4px;align-items:center;">
         <span style="color:#0073AD;font-weight:700;font-size:14px;">${fmt(item.price*item.qty)}</span>
@@ -879,8 +888,8 @@ function viewOrder(){
       </div>
       <div style="border-top:1px solid #D9E6EF;padding-top:12px;margin-top:12px;">
         <div style="display:flex;justify-content:space-between;color:#5C7180;font-size:14px;margin-bottom:4px;"><span>小計</span><span>${fmt(sub)}</span></div>
-        <div style="display:flex;justify-content:space-between;color:#5C7180;font-size:14px;margin-bottom:10px;"><span>消費税（10%）</span><span>${fmt(calcTax(sub))}</span></div>
-        <div style="display:flex;justify-content:space-between;color:#1C2B33;font-weight:800;font-size:18px;margin-bottom:14px;"><span>合計</span><span style="color:#0073AD;">${fmt(calcTotal(sub))}</span></div>
+        <div style="display:flex;justify-content:space-between;color:#5C7180;font-size:14px;margin-bottom:10px;"><span>消費税（10%）</span><span>${fmt(orderTax)}</span></div>
+        <div style="display:flex;justify-content:space-between;color:#1C2B33;font-weight:800;font-size:18px;margin-bottom:14px;"><span>合計</span><span style="color:#0073AD;">${fmt(orderTotal)}</span></div>
         ${btn('会計へ進む','success','goCheckout()','style="width:100%;padding:12px 0;font-size:16px;"',order.length===0)}
         ${btn('← 戻る','ghost','goBack()','style="width:100%;padding:10px 0;margin-top:8px;"')}
       </div>
@@ -944,7 +953,7 @@ function showOptionPopup(item, opts){
     const el = document.getElementById('opt-popup-inner');
     if(el) el.innerHTML = `
       <div style="font-weight:800;font-size:17px;color:#1C2B33;margin-bottom:4px;">${item.name}</div>
-      <div style="color:#5C7180;font-size:14px;margin-bottom:18px;">ベース価格: ${fmt(item.price)}</div>
+      <div style="color:#5C7180;font-size:14px;margin-bottom:18px;">ベース価格: ${fmt(item.price)}${item.tax_included?'（税込）':''}</div>
       ${groups}
       <div style="border-top:1px solid #D9E6EF;padding-top:14px;margin-top:4px;display:flex;justify-content:space-between;align-items:center;">
         <div>
@@ -1068,7 +1077,7 @@ function showTablePicker({title, subtitle, candidates, onPick}){
   overlay.style.cssText='position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.6);z-index:9998;display:flex;align-items:center;justify-content:center;padding:24px;';
   const rows = candidates.map(t=>{
     const order = JSON.parse(t.order_json||'[]');
-    const sub = calcSub(order);
+    const sub = calcOrder(order).total;
     return `<button onclick="this.closest('div[style*=fixed]').remove();window._tablePickerPick('${t.id}')"
       style="width:100%;text-align:left;padding:12px 14px;margin-bottom:8px;background:#E3F2FB;border:1px solid #D9E6EF;border-radius:10px;color:#1C2B33;cursor:pointer;display:flex;justify-content:space-between;align-items:center;">
       <span style="font-weight:700;">${t.name}</span>
@@ -1126,7 +1135,7 @@ async function doAddItem(item, selectedOpts, extraPrice=0){
   const ex = order.find(o=>o.id===item.id&&!o.served&&JSON.stringify(o.selectedOpts||[])==optKey);
   const newOrder = ex
     ? order.map(o=>o.id===item.id&&!o.served&&JSON.stringify(o.selectedOpts||[])==optKey?{...o,qty:o.qty+1}:o)
-    : [...order,{uid:Date.now()+'_'+Math.random().toString(36).slice(2,7),id:item.id,name:item.name,price:finalPrice,basePrice:item.price,extraPrice:extraPrice||0,selectedOpts,category:item.category,qty:1,served:false}];
+    : [...order,{uid:Date.now()+'_'+Math.random().toString(36).slice(2,7),id:item.id,name:item.name,price:finalPrice,basePrice:item.price,extraPrice:extraPrice||0,selectedOpts,category:item.category,qty:1,served:false,taxIncluded:!!item.tax_included,priceIncl:item.tax_included?finalPrice:finalPrice+Math.floor(finalPrice*0.1)}];
   // 空席のテーブルに最初の注文が入った時に、はじめて「使用中」にする(opened_atもこの時刻=最初の入力時刻)
   const firstPatch = t.status==='空席' ? {status:'使用中',opened_at:new Date().toISOString()} : {};
   await syncTable(STATE.selId,{order_json:JSON.stringify(newOrder),...firstPatch});
@@ -1162,9 +1171,7 @@ function viewCheckout(){
   const t = STATE.tables.find(t=>t.id===STATE.selId);
   if(!t) return '';
   const order  = JSON.parse(t.order_json||'[]');
-  const sub    = calcSub(order);
-  const tax    = calcTax(sub);
-  const total  = calcTotal(sub);
+  const {subtotal:sub, tax, total} = calcOrder(order);
   const method = STATE.checkoutMethod||'現金';
   const recv   = Number(STATE.checkoutReceived)||0;
   const change = recv - total;
@@ -1172,7 +1179,7 @@ function viewCheckout(){
 
   const orderRows = order.map(item=>`
     <div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid #D9E6EF;font-size:16px;">
-      <span style="color:#1C2B33;">${item.name} × ${item.qty}</span>
+      <span style="color:#1C2B33;">${item.name}${item.taxIncluded?'<span style="font-size:12px;color:#5C7180;">（税込）</span>':''} × ${item.qty}</span>
       <span style="color:#5C7180;">${fmt(item.price*item.qty)}</span>
     </div>`).join('');
 
@@ -1263,7 +1270,7 @@ function setReceived(v){
 async function doPrint(){
   const t = STATE.tables.find(t=>t.id===STATE.selId);
   const order = JSON.parse(t.order_json||'[]');
-  const sub=calcSub(order),tax=calcTax(sub),total=calcTotal(sub);
+  const {subtotal:sub,tax,total}=calcOrder(order);
   const method=STATE.checkoutMethod||'現金';
   const change=Number(STATE.checkoutReceived)-total;
   const nSplit=Number((document.getElementById('sp-co')||{}).value)||1;
@@ -1272,7 +1279,7 @@ async function doPrint(){
   const lines=[SEP_EQ,`　　${STATE.shop.name}`,SEP_EQ,
     STATE.shop.address||'',`TEL: ${STATE.shop.tel||''}`,`登録番号: ${STATE.shop.registrationNo||''}`,
     SEP_DASH,'　　　領　収　書',nowStr(),`テーブル: ${t.name}`,SEP_DASH,
-    ...order.map(i=>`${padStr(i.name,14)} ×${i.qty} ${fmt(i.price*i.qty)}`),
+    ...order.map(i=>`${padStr(i.name+(i.taxIncluded?'(税込)':''),14)} ×${i.qty} ${fmt(i.price*i.qty)}`),
     SEP_DASH,`${padStr('小計',12)}${fmt(sub)}`,`${padStr('消費税(10%)',12)}${fmt(tax)}`,
     SEP_EQ,`${padStr('合　計',12)}${fmt(total)}`,`${padStr('お支払い',12)}${method}`,
     ...(method==='現金'&&change>=0?[`${padStr('お釣り',12)}${fmt(change)}`]:[]),
@@ -1343,7 +1350,7 @@ async function reprintSale(id){
   const lines=[SEP_EQ,`　　${STATE.shop.name}`,SEP_EQ,
     STATE.shop.address||'',`TEL: ${STATE.shop.tel||''}`,`登録番号: ${STATE.shop.registrationNo||''}`,
     SEP_DASH,'　　　領　収　書（再発行）',at,`テーブル: ${x.table_name||''}`,SEP_DASH,
-    ...order.map(i=>`${padStr(i.name,14)} ×${i.qty} ${fmt(i.price*i.qty)}`),
+    ...order.map(i=>`${padStr(i.name+(i.taxIncluded?'(税込)':''),14)} ×${i.qty} ${fmt(i.price*i.qty)}`),
     SEP_DASH,`${padStr('小計',12)}${fmt(x.subtotal)}`,`${padStr('消費税(10%)',12)}${fmt(x.tax)}`,
     SEP_EQ,`${padStr('合　計',12)}${fmt(x.total)}`,`${padStr('お支払い',12)}${x.method||''}`,
     SEP_DASH,`　${STATE.shop.message||''}`,''];
@@ -1364,7 +1371,7 @@ async function reprintSale(id){
 async function doComplete(){
   const t = STATE.tables.find(t=>t.id===STATE.selId);
   const order = JSON.parse(t.order_json||'[]');
-  const sub=calcSub(order),tax=calcTax(sub),total=calcTotal(sub);
+  const {subtotal:sub,tax,total}=calcOrder(order);
   const method=STATE.checkoutMethod||'現金';
   document.getElementById('complete-btn').disabled=true;
   document.getElementById('complete-btn').textContent='処理中…';
@@ -2519,7 +2526,7 @@ async function saveSortOrder(listEl){
 // ── メニュー管理(2026-12-14 作り直し) ─────────────────────────
 // 一覧(カテゴリータブ+検索の表) / 追加・編集シート / 前に出した料理から選ぶ / まとめて削除 / カテゴリー設定シート
 function menuState(){
-  if(!window._menuState) window._menuState={editId:null,form:{name:'',price:'',category:STATE.categories[0]||'',options:[]},newCat:'',error:'',showOptPanel:false,editingOpt:{name:'',type:'single',choices:[]},editingOptIdx:-1,newChoice:{label:'',price:0},
+  if(!window._menuState) window._menuState={editId:null,form:{name:'',price:'',category:STATE.categories[0]||'',options:[],taxIncluded:false},newCat:'',error:'',showOptPanel:false,editingOpt:{name:'',type:'single',choices:[]},editingOptIdx:-1,newChoice:{label:'',price:0},
     cat:'all',q:'',mode:'list',sel:[],sheet:null,sheetTab:'input',sheetAuto:false,deleted:null,rq:'',sheetScroll:0,_keep:false};
   return window._menuState;
 }
@@ -2544,7 +2551,7 @@ function menuRowHTML(item,ms,idx){
     ${first}
     <span class="mname">${esc2(item.name)}</span>
     <span class="mcat">${esc2(item.category)}</span>
-    <span class="mprice">${fmt(item.price)}</span>
+    <span class="mprice">${fmt(item.price)}${item.tax_included?'<span style="font-size:12px;color:var(--muted);font-weight:600;margin-left:3px;">税込</span>':''}</span>
     <span class="marrow">${(!sort&&!sel)?'›':''}</span>
   </div>`;
 }
@@ -2661,6 +2668,26 @@ function menuBulkDelete(){
 }
 
 // ── 追加・編集シート ──
+// 税込/税別の切替と、価格入力に応じた請求額プレビュー
+function menuPricePreviewText(ms){
+  const price=Number(ms.form.price);
+  if(!price) return ms.form.taxIncluded ? '税込価格を入力してください。会計ではこの価格のまま請求されます。' : '税別価格を入力してください。会計時に消費税10%が加算されます。';
+  if(ms.form.taxIncluded) return `会計では ${fmt(price)} のまま請求されます（うち消費税 ${fmt(Math.floor(price*10/110))}）。オプション価格も税込として扱います。`;
+  return `会計では消費税10%を加えた ${fmt(price+Math.floor(price*0.1))} が請求されます。`;
+}
+function menuPricePreview(){
+  const el=document.getElementById('menu-price-preview');
+  if(el) el.textContent=menuPricePreviewText(menuState());
+}
+function menuSetTaxIncluded(v){
+  const ms=menuState();
+  const priceEl=document.getElementById('menu-price-inp');
+  if(priceEl) ms.form.price=priceEl.value;
+  const nameEl=document.getElementById('menu-name-inp');
+  if(nameEl) ms.form.name=nameEl.value;
+  ms.form.taxIncluded=!!v;
+  render();
+}
 function menuSheetHTML(ms){
   const isNew=!ms.editId;
   const catOptions=STATE.categories.map(c=>`<option value="${esc2(c)}" ${ms.form.category===c?'selected':''}>${esc2(c)}</option>`).join('');
@@ -2674,8 +2701,14 @@ function menuSheetHTML(ms){
     : `
       <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;">
         <div style="flex:1;min-width:200px;"><div style="color:var(--muted);font-size:14px;margin-bottom:4px;">メニュー名</div><input id="menu-name-inp" value="${esc2(ms.form.name)}" oninput="window._menuState.form.name=this.value" placeholder="例: 餃子"></div>
-        <div style="width:140px;"><div style="color:var(--muted);font-size:14px;margin-bottom:4px;">価格（円）</div><input id="menu-price-inp" type="number" inputmode="numeric" value="${esc2(ms.form.price)}" oninput="window._menuState.form.price=this.value" placeholder="500"></div>
+        <div style="width:140px;"><div style="color:var(--muted);font-size:14px;margin-bottom:4px;">価格（${ms.form.taxIncluded?'税込':'税別'}・円）</div><input id="menu-price-inp" type="number" inputmode="numeric" value="${esc2(ms.form.price)}" oninput="window._menuState.form.price=this.value;menuPricePreview()" placeholder="500"></div>
+        <div><div style="color:var(--muted);font-size:14px;margin-bottom:4px;">税の扱い</div>
+          <div style="display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;">
+            <button onclick="menuSetTaxIncluded(false)" style="min-height:var(--tap);padding:0 14px;border:none;background:${ms.form.taxIncluded?'#fff':'var(--accent-solid)'};color:${ms.form.taxIncluded?'var(--sub)':'#fff'};font-weight:700;">税別</button>
+            <button onclick="menuSetTaxIncluded(true)" style="min-height:var(--tap);padding:0 14px;border:none;background:${ms.form.taxIncluded?'var(--accent-solid)':'#fff'};color:${ms.form.taxIncluded?'#fff':'var(--sub)'};font-weight:700;">税込</button>
+          </div></div>
       </div>
+      <div id="menu-price-preview" style="font-size:14px;color:var(--muted);">${menuPricePreviewText(ms)}</div>
       <div><button class="btn-ghost" onclick="window._menuState.showOptPanel=!window._menuState.showOptPanel;render()">⚙️ オプション${ms.form.options&&ms.form.options.length>0?' ('+ms.form.options.length+')':''}</button></div>
       ${ms.showOptPanel?optionPanel(ms):''}
       <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:4px;">
@@ -2724,7 +2757,7 @@ function menuRecallListHTML(ms){
   const c=menuRecallCandidates(ms);
   if(c===null) return `<div style="padding:16px;color:var(--muted);">読み込み中…</div>`;
   if(!c.length) return `<div style="padding:16px;color:var(--muted);">${ms.rq?'見つかりませんでした。「新しく入力する」から登録してください':'このカテゴリーに、呼び戻せる削除済みメニューはありません'}</div>`;
-  return c.slice(0,30).map(m=>`<div class="mrecall"><span class="mname" style="color:var(--text);">${esc2(m.name)}</span><span class="mprice">${fmt(m.price)}</span><button class="btn-primary" style="min-height:var(--tap);padding:0 16px;" onclick="menuRecall(${m.id})">呼び戻す</button></div>`).join('')+(c.length>30?`<div style="font-size:14px;color:var(--muted);padding:4px;">ほか${c.length-30}件(名前で絞り込めます)</div>`:'');
+  return c.slice(0,30).map(m=>`<div class="mrecall"><span class="mname" style="color:var(--text);">${esc2(m.name)}</span><span class="mprice">${fmt(m.price)}${m.tax_included?'<span style="font-size:12px;color:var(--muted);font-weight:600;margin-left:3px;">税込</span>':''}</span><button class="btn-primary" style="min-height:var(--tap);padding:0 16px;" onclick="menuRecall(${m.id})">呼び戻す</button></div>`).join('')+(c.length>30?`<div style="font-size:14px;color:var(--muted);padding:4px;">ほか${c.length-30}件(名前で絞り込めます)</div>`:'');
 }
 function menuRecallSearch(v){
   const ms=menuState(); ms.rq=v;
@@ -2738,7 +2771,7 @@ function menuSheetCat(v){
 }
 function menuResetForm(){
   const ms=menuState();
-  ms.editId=null; ms.form={name:'',price:'',category:ms.form.category||STATE.categories[0]||'',options:[]};
+  ms.editId=null; ms.form={name:'',price:'',category:ms.form.category||STATE.categories[0]||'',options:[],taxIncluded:false};
   ms.showOptPanel=false; ms.editingOpt={name:'',type:'single',choices:[]}; ms.editingOptIdx=-1; ms.newChoice={label:'',price:0};
   ms.error='';
 }
@@ -2969,12 +3002,12 @@ async function saveMenuItemImpl(force){
   const wasEdit=!!ms.editId;
   const savedName=ms.form.name;
   try{
-    if(ms.editId){await sdb.update('menu',[['id','eq',ms.editId]],{category:ms.form.category,name:ms.form.name,price:priceNum,options_json:JSON.stringify(opts)});}
+    if(ms.editId){await sdb.update('menu',[['id','eq',ms.editId]],{category:ms.form.category,name:ms.form.name,price:priceNum,options_json:JSON.stringify(opts),tax_included:!!ms.form.taxIncluded});}
     else{
       // 新規メニューは同じカテゴリー内の一番下(既存の最大sort_order+1)に追加する
       const sameCat = STATE.menu.filter(m=>m.category===ms.form.category);
       const maxOrder = sameCat.length ? Math.max(...sameCat.map(m=>Number(m.sort_order)||0)) : 0;
-      await sdb.insert('menu',{category:ms.form.category,name:ms.form.name,price:priceNum,options_json:JSON.stringify(opts),sort_order:maxOrder+1});
+      await sdb.insert('menu',{category:ms.form.category,name:ms.form.name,price:priceNum,options_json:JSON.stringify(opts),sort_order:maxOrder+1,tax_included:!!ms.form.taxIncluded});
     }
   }catch(e){
     const msg=String((e&&e.message)||e);
@@ -2987,7 +3020,7 @@ async function saveMenuItemImpl(force){
   try{ await menuReload(); }catch(_){}
   if(!wasEdit && ms._keep){
     // 「登録して続けて追加」: シートは開いたまま、名前と価格だけ空にする(カテゴリーはそのまま)
-    ms.form.name='';ms.form.price='';ms.form.options=[];ms.showOptPanel=false;ms.error='';
+    ms.form.name='';ms.form.price='';ms.form.options=[];ms.form.taxIncluded=false;ms.showOptPanel=false;ms.error='';
     showToast(`「${savedName}」を登録しました`);
     render();
     setTimeout(()=>{const e=document.getElementById('menu-name-inp'); if(e)e.focus();},50);
@@ -3002,7 +3035,7 @@ function editMenuItem(id){
   if(!item) return;
   let opts=[]; try{ opts=item.options_json?JSON.parse(item.options_json):[]; }catch(_){}
   ms.editId=id;
-  ms.form={name:item.name,price:String(item.price),category:item.category,options:opts};
+  ms.form={name:item.name,price:String(item.price),category:item.category,options:opts,taxIncluded:!!item.tax_included};
   ms.showOptPanel=false; ms.editingOptIdx=-1; ms.editingOpt={name:'',type:'single',choices:[]};
   ms.sheet='open'; ms.sheetTab='input'; ms.sheetAuto=false; ms.sheetScroll=0; ms.error='';
   render();
