@@ -153,6 +153,9 @@ const calcOrder = o => {
 };
 // 明細1点の税込単価(表示・保存用。税別商品は単価に10%加算した概算)
 const unitIncl = i => i.taxIncluded ? (Number(i.price)||0) : (Number(i.price)||0) + Math.floor((Number(i.price)||0)*0.1);
+// 明細の税込換算金額(商品別ランキング等の集計用。2026-12-15 税込換算に統一)
+// priceIncl(保存済みの税込単価)があればそれを使い、無い過去明細は price(オプション込み)から換算する
+const itemInclAmt = i => (i.priceIncl!=null ? (Number(i.priceIncl)||0) : unitIncl(i)) * (Number(i.qty)||0);
 const fmt       = n => '\uFFE5'+Number(n).toLocaleString();
 const todayStr  = () => businessDateStr();
 // 営業日基準の日付を返す（AM7:00を境に日付が切り替わる。例: 深夜3時の売上は前日扱い）
@@ -1484,7 +1487,7 @@ function viewSales(){
     for(const i of sitems){
       const cat=i.category||'未分類';
       if(!itemMap[i.name])itemMap[i.name]={total:0,qty:0,category:cat};
-      itemMap[i.name].total+=i.price*i.qty;itemMap[i.name].qty+=i.qty;
+      itemMap[i.name].total+=itemInclAmt(i);itemMap[i.name].qty+=i.qty;
     }
   }
   const today=todayStr();
@@ -1611,7 +1614,7 @@ function viewSales(){
         const cat=i.category||'未分類';
         if(fil.category!=='all' && cat!==fil.category) continue;
         if(!filteredItemMap[i.name])filteredItemMap[i.name]={total:0,qty:0,category:cat};
-        filteredItemMap[i.name].total+=i.price*i.qty;filteredItemMap[i.name].qty+=i.qty;
+        filteredItemMap[i.name].total+=itemInclAmt(i);filteredItemMap[i.name].qty+=i.qty;
       }
     }
 
@@ -1656,7 +1659,7 @@ function viewSales(){
     const rankColors=['#0073AD','#0072B0','#1E7D46'];
     const items=rows.map(([name,v],i)=>`<div style="margin-bottom:10px;">
       <div style="display:flex;justify-content:space-between;margin-bottom:4px;">
-        <div style="display:flex;align-items:center;gap:8px;min-width:0;"><span style="color:${i<3?'#0073AD':'#5C7180'};font-weight:700;min-width:40px;flex-shrink:0;font-variant-numeric:tabular-nums;">#${i+1}</span><span style="color:#1C2B33;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${name}</span><span style="color:#5C7180;font-size:14px;flex-shrink:0;">${v.category}</span></div>
+        <div style="display:flex;align-items:center;gap:8px;min-width:0;"><span style="color:${i<3?'#0073AD':'#5C7180'};font-weight:700;min-width:40px;flex-shrink:0;font-variant-numeric:tabular-nums;">#${i+1}</span><span style="color:#1C2B33;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;">${name}</span><span style="color:#5C7180;font-size:14px;flex-shrink:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;">${v.category}</span></div>
         <div style="flex-shrink:0;white-space:nowrap;"><span style="color:#0073AD;font-weight:800;font-size:16px;">${fmt(v.total)}</span><span style="color:#5C7180;font-size:14px;margin-left:8px;">${v.qty}個</span></div>
       </div>
       <div style="background:#E3F2FB;border-radius:6px;height:8px;overflow:hidden;"><div style="width:${(v.total/max)*100}%;background:${rankColors[i]||'rgba(107,114,128,.5)'};height:100%;border-radius:6px;"></div></div>
@@ -1666,7 +1669,7 @@ function viewSales(){
       ? '<div style="color:#5C7180;font-size:14px;text-align:center;padding:32px 0;">期間を選択してください</div>'
       : (rows.length?items:'<div style="color:#5C7180;font-size:14px;text-align:center;padding:32px 0;">データなし</div>');
 
-    content=`${filterBar}<div class="card"><div style="font-weight:700;margin-bottom:14px;">商品別売上ランキング</div>${bodyHtml}</div>`;
+    content=`${filterBar}<div class="card"><div style="font-weight:700;margin-bottom:4px;">商品別売上ランキング</div><div style="color:#5C7180;font-size:14px;margin-bottom:14px;">金額は税込換算です（税別商品は10%加算、端数は単価ごとに切り捨て）</div>${bodyHtml}</div>`;
   }
 
   return `<div><h2>売上管理</h2>
