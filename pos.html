@@ -1211,10 +1211,12 @@ function viewCheckout(){
     ${custReady()?`<div class="card" style="margin-bottom:16px;"><div style="color:#5C7180;font-size:14px;margin-bottom:8px;">お客様(任意)</div>${customerChip(t,true)}</div>`:''}
     <div class="card" style="margin-bottom:16px;">
       <div style="color:#5C7180;font-size:14px;margin-bottom:8px;">客数</div>
-      <div style="display:flex;gap:8px;align-items:center;">
-        <input type="text" inputmode="numeric" pattern="[0-9]*" id="guests-input" value="${STATE.checkoutGuests}" oninput="setGuests(this.value)" placeholder="人数" style="width:100px;">
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+        <button class="btn-ghost" onclick="stepGuests(-1)" aria-label="客数を1人減らす" style="width:48px;height:48px;padding:0;font-size:20px;flex-shrink:0;">−</button>
+        <input type="text" inputmode="numeric" pattern="[0-9]*" id="guests-input" value="${STATE.checkoutGuests}" oninput="setGuests(this.value)" placeholder="人数" style="width:80px;text-align:center;">
         <span style="color:#5C7180;font-size:14px;">人</span>
-        <div style="display:flex;gap:6px;margin-left:8px;">
+        <button class="btn-ghost" onclick="stepGuests(1)" aria-label="客数を1人増やす" style="width:48px;height:48px;padding:0;font-size:20px;flex-shrink:0;">＋</button>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
           ${[1,2,3,4,5,6].map(n=>`<button class="btn-ghost" onclick="setGuests(${n})" style="padding:6px 12px;font-size:14px;">${n}</button>`).join('')}
         </div>
       </div>
@@ -1253,6 +1255,12 @@ function setGuests(v){
       try{ newEl.setSelectionRange(selStart, selEnd); }catch(e){}
     }
   }
+}
+function stepGuests(delta){
+  const cur = parseInt(String(STATE.checkoutGuests||'').replace(/[^0-9]/g,''),10) || 0;
+  const next = Math.max(0, cur + delta);
+  STATE.checkoutGuests = next>0 ? String(next) : '';
+  render();
 }
 function setReceived(v){
   STATE.checkoutReceived = v.replace(/[^0-9]/g,'');
