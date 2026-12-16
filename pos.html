@@ -476,6 +476,18 @@ setInterval(()=>{ if(ACCESS_TOKEN&&!document.hidden){ loadResv().then(()=>{ if(S
 // ═══════════════════════════════════════════
 const custReady=()=>Array.isArray(STATE.tables)&&STATE.tables.length>0&&('customer_id' in STATE.tables[0]);
 const cpatch=p=>{ if(custReady()) p.customer_id=null; return p; };
+// 卓ごとの人数(2026-12-16): tables.guests 列がある時だけDB保存する(customer_idと同じ作法)。
+// 注文画面・会計画面のどちらで変えても卓に保持し、会計時に sales.guests へ入る。空席に戻す時は消す。
+let _guestsSaveTimer=null;
+const guestsReady=()=>Array.isArray(STATE.tables)&&STATE.tables.length>0&&('guests' in STATE.tables[0]);
+const gpatch=p=>{ clearTimeout(_guestsSaveTimer); if(guestsReady()) p.guests=null; return p; };
+function saveTableGuests(id, n){
+  // 画面内は即時反映し、DB保存は連続タップ・入力をまとめて遅延保存する
+  STATE.tables = STATE.tables.map(t=>t.id===id?{...t,guests:(n>0?n:null)}:t);
+  if(!guestsReady()) return;
+  clearTimeout(_guestsSaveTimer);
+  _guestsSaveTimer=setTimeout(()=>{ syncTable(id,{guests:(n>0?n:null)}); },600);
+}
 STATE.custCache=STATE.custCache||{};
 const _custPending=new Set();
 const custName=id=>(STATE.custCache[id]&&STATE.custCache[id].name)||'(読み込み中)';
@@ -771,6 +783,7 @@ async function arriveResv(rid,tid){
   const patch={};
   if(openIt){ patch.status='使用中'; patch.opened_at=new Date().toISOString(); } // 来店処理=着席なので、空席なら使用中にする(来店時刻としても記録される)
   if(canLink) patch.customer_id=r.customer_id;
+  if(guestsReady()&&Number(r.party_size)>0) patch.guests=Number(r.party_size);
   if(Object.keys(patch).length) await syncTable(tid,patch);
   showToast(`${r.guest_name||''}様を来店済にしました`);
   render();
@@ -793,7 +806,7 @@ function viewTables(){
       ${badge(t.status, color)}
       ${t.status!=='空席'?`<div style="color:#5C7180;font-size:14px;margin-top:6px;">${elapsed(t.opened_at)}</div>`:''}
       ${(custReady()&&t.customer_id&&t.status!=='空席')?`<div style="color:#6D4FC2;font-size:14px;font-weight:700;margin-top:4px;">👤 ${esc2(custName(t.customer_id))}</div>`:''}
-      ${t.status!=='空席'?`<div style="color:#0073AD;font-size:14px;margin-top:4px;font-weight:700;">${fmt(calcOrder(order).total)}</div>`:''}
+      ${t.status!=='空席'?`<div style="color:#0073AD;font-size:14px;margin-top:4px;font-weight:700;">${fmt(calcOrder(order).total)}${t.guests?` <span style="color:#5C7180;font-weight:600;">・${t.guests}人</span>`:''}</div>`:''}
       ${resvOfTable(t.id).slice(0,2).map(r=>`<div onclick="event.stopPropagation();arriveResv('${r.id}','${t.id}')" style="cursor:pointer;margin-top:6px;padding:3px 6px;background:rgba(96,165,250,.15);border-left:3px solid #0072B0;border-radius:4px;color:#0072B0;font-size:14px;font-weight:700;line-height:1.35;">📅 ${minHM(r.start_min)} ${esc2(r.guest_name||'')}様 ${r.party_size}名${r.kind==='course'?'・コース':r.kind==='private'?'・貸切':''} <span style="font-weight:400;opacity:.8;">▸来店</span></div>`).join('')}
       ${resetBtn}
     </div>`;
@@ -804,7 +817,7 @@ function viewTables(){
 
 async function resetTable(id){
   confirm2('このテーブルを空席に戻しますか？<br><span style="font-size:14px;color:#5C7180;">注文データはクリアされます</span>', async()=>{
-    await syncTable(id,cpatch({status:'空席',order_json:'[]',opened_at:null}));
+    await syncTable(id,gpatch(cpatch({status:'空席',order_json:'[]',opened_at:null})));
     showToast('空席に戻しました');
   });
 }
@@ -874,9 +887,17 @@ function viewOrder(){
       <div class="menu-items">${menuItems}</div>
     </div>
     <div class="order-panel">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-        <span style="color:#1C2B33;font-weight:800;font-size:17px;">${t.name}</span>
+      <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px;">
+        <label for="order-table-select" style="color:#5C7180;font-size:14px;font-weight:700;flex-shrink:0;">卓</label>
+        <select id="order-table-select" onchange="switchOrderTable(this.value)" style="flex:1;min-width:0;font-weight:800;font-size:16px;">${STATE.tables.map(x=>`<option value="${esc2(x.id)}"${x.id===t.id?' selected':''}>${esc2(x.name)}（${esc2(x.status)}${x.guests?'・'+x.guests+'人':''}）</option>`).join('')}</select>
         ${badge(t.status, SC[t.status]||'#5C7180')}
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;margin-bottom:12px;">
+        <span style="color:#5C7180;font-size:14px;font-weight:700;flex-shrink:0;">人数</span>
+        <button class="btn-ghost" onclick="stepOrderGuests(-1)" aria-label="人数を1人減らす" style="width:48px;height:48px;padding:0;font-size:20px;flex-shrink:0;">−</button>
+        <input type="text" inputmode="numeric" pattern="[0-9]*" id="order-guests-input" value="${t.guests||''}" oninput="setOrderGuests(this.value)" placeholder="人数" style="width:72px;text-align:center;flex-shrink:0;">
+        <span style="color:#5C7180;font-size:14px;flex-shrink:0;">人</span>
+        <button class="btn-ghost" onclick="stepOrderGuests(1)" aria-label="人数を1人増やす" style="width:48px;height:48px;padding:0;font-size:20px;flex-shrink:0;">＋</button>
       </div>
       <div style="display:flex;gap:6px;margin-bottom:12px;">
         <button class="btn-ghost" onclick="openMoveTablePicker()" style="flex:1;padding:7px 0;font-size:14px;">↪️ 卓移動</button>
@@ -1105,8 +1126,11 @@ async function doMoveTable(fromId, toId){
   if(!from || !to) return;
   if(to.status!=='空席'){ showToast('移動先は空席のテーブルのみ選べます','error'); return; }
   confirm2(`「${from.name}」の注文を「${to.name}」に移動しますか？`, async()=>{
-    await syncTable(toId, custReady()?{status:from.status, order_json:from.order_json, opened_at:from.opened_at, customer_id:from.customer_id||null}:{status:from.status, order_json:from.order_json, opened_at:from.opened_at});
-    await syncTable(fromId, cpatch({status:'空席', order_json:'[]', opened_at:null}));
+    const movePatch={status:from.status, order_json:from.order_json, opened_at:from.opened_at};
+    if(custReady()) movePatch.customer_id=from.customer_id||null;
+    if(guestsReady()) movePatch.guests=from.guests||null;
+    await syncTable(toId, movePatch);
+    await syncTable(fromId, gpatch(cpatch({status:'空席', order_json:'[]', opened_at:null})));
     STATE.selId = toId;
     showToast(`「${from.name}」から「${to.name}」へ移動しました`);
     render();
@@ -1121,8 +1145,11 @@ async function doMergeTable(intoId, fromId){
     const intoOrder = JSON.parse(into.order_json||'[]');
     const fromOrder = JSON.parse(from.order_json||'[]');
     const mergedOrder = [...intoOrder, ...fromOrder];
-    await syncTable(intoId, (custReady()&&!into.customer_id&&from.customer_id)?{order_json:JSON.stringify(mergedOrder),customer_id:from.customer_id}:{order_json:JSON.stringify(mergedOrder)});
-    await syncTable(fromId, cpatch({status:'空席', order_json:'[]', opened_at:null}));
+    const mergePatch={order_json:JSON.stringify(mergedOrder)};
+    if(custReady()&&!into.customer_id&&from.customer_id) mergePatch.customer_id=from.customer_id;
+    if(guestsReady()&&(into.guests||from.guests)) mergePatch.guests=(Number(into.guests)||0)+(Number(from.guests)||0);
+    await syncTable(intoId, mergePatch);
+    await syncTable(fromId, gpatch(cpatch({status:'空席', order_json:'[]', opened_at:null})));
     showToast(`「${from.name}」を「${into.name}」に結合しました`);
     render();
   });
@@ -1159,11 +1186,35 @@ async function markServed(tableId,itemUid){
   });
   await syncTable(tableId,{order_json:JSON.stringify(order)});
 }
-function goCheckout(){syncTable(STATE.selId,{status:'会計待ち'});STATE.view='checkout';STATE.checkoutMethod='現金';STATE.checkoutReceived='';STATE.checkoutGuests='';render();}
+function goCheckout(){const t=STATE.tables.find(x=>x.id===STATE.selId);syncTable(STATE.selId,{status:'会計待ち'});STATE.view='checkout';STATE.checkoutMethod='現金';STATE.checkoutReceived='';STATE.checkoutGuests=(t&&t.guests)?String(t.guests):'';render();}
+// 注文画面の卓切替・人数(2026-12-16)。注文は卓ごとの order_json に保持されるため、切り替えても消えない。
+function switchOrderTable(id){
+  if(!STATE.tables.some(t=>t.id===id)) return;
+  STATE.selId=id;
+  render();
+}
+function setOrderGuests(v){
+  const n=parseInt(String(v).replace(/[^0-9]/g,''),10)||0;
+  saveTableGuests(STATE.selId,n);
+  const el=document.getElementById('order-guests-input');
+  const selStart=el?el.selectionStart:null, selEnd=el?el.selectionEnd:null;
+  const hadFocus=el?(document.activeElement===el):false;
+  render();
+  if(hadFocus){
+    const newEl=document.getElementById('order-guests-input');
+    if(newEl){ newEl.focus(); try{ newEl.setSelectionRange(selStart,selEnd); }catch(e){} }
+  }
+}
+function stepOrderGuests(delta){
+  const t=STATE.tables.find(x=>x.id===STATE.selId);
+  const next=Math.max(0,(Number(t&&t.guests)||0)+delta);
+  saveTableGuests(STATE.selId,next);
+  render();
+}
 function goBack(){
   // 注文が無いまま戻る空席テーブルに、お客様だけ紐づいた状態を残さない(次に使う時に引き継がれないように)
   const t=STATE.tables.find(x=>x.id===STATE.selId);
-  if(t&&t.status==='空席'&&custReady()&&t.customer_id&&JSON.parse(t.order_json||'[]').length===0) syncTable(t.id,cpatch({}));
+  if(t&&t.status==='空席'&&JSON.parse(t.order_json||'[]').length===0&&((custReady()&&t.customer_id)||(guestsReady()&&t.guests))) syncTable(t.id,gpatch(cpatch({})));
   STATE.view='tables';STATE.selId=null;render();
 }
 
@@ -1243,6 +1294,7 @@ function viewCheckout(){
 function setMethod(m){STATE.checkoutMethod=m;STATE.checkoutReceived='';render();}
 function setGuests(v){
   STATE.checkoutGuests = String(v).replace(/[^0-9]/g,'');
+  saveTableGuests(STATE.selId, parseInt(STATE.checkoutGuests,10)||0);
   const el = document.getElementById('guests-input');
   const selStart = el ? el.selectionStart : null;
   const selEnd   = el ? el.selectionEnd   : null;
@@ -1260,6 +1312,7 @@ function stepGuests(delta){
   const cur = parseInt(String(STATE.checkoutGuests||'').replace(/[^0-9]/g,''),10) || 0;
   const next = Math.max(0, cur + delta);
   STATE.checkoutGuests = next>0 ? String(next) : '';
+  saveTableGuests(STATE.selId, next);
   render();
 }
 function setReceived(v){
@@ -1388,7 +1441,7 @@ async function doComplete(){
   document.getElementById('complete-btn').textContent='処理中…';
   try{
     const ins = await sdb.insert('sales',{table_id:t.id,table_name:t.name,method,subtotal:sub,tax,total,items_json:JSON.stringify(order),guests:Number(STATE.checkoutGuests)||null,opened_at:t.opened_at||null,...(custReady()?{customer_id:t.customer_id||null}:{})});
-    await syncTable(STATE.selId,cpatch({status:'空席',order_json:'[]',opened_at:null}));
+    await syncTable(STATE.selId,gpatch(cpatch({status:'空席',order_json:'[]',opened_at:null})));
     if(Array.isArray(ins) && ins[0]) STATE.sales=[ins[0],...STATE.sales];
     else { const r = await loadSales().catch(()=>null); if(Array.isArray(r)) STATE.sales=r; }
     if(method==='現金') openCashDrawer();
