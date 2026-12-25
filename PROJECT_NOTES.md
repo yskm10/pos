@@ -478,3 +478,11 @@ POSのテーブル・ポリシーとは完全に分離してあるので、POS�
 - RPC実行権限: enqueue/print_job_statusはauthenticatedのみ、claim/set_print_resultはanonのみ（トークン照合）、printer_token_okは誰にも付与しない。anonキーでenqueueが401、print_jobs直接selectが空になることを確認済み。
 - プリンター側設定: Web Config（EpsonNet Config for TM-i > Services > Server Direct Print）で Enable、Server1 URL=Worker URL（秘密文字列付き、URLは別途管理）、Interval 2秒、URL Encode Disable、ID mimi、Server Authentication Disable。TM-m30II-H実機で印字・ドロワー・TLS検証成功（2026-12-25、Supabase受け口で確認。Worker受け口での実機確認は切替時）。
 - 旧Edge Function sdp は最小テスト用に残置（本番経路では使わない）。
+
+## SDPエラー時のプロキシ自動フォールバック（2026-12-25）
+- 森さん方針: しばらくproxyを稼働させて様子見し、エラーがなければproxy廃止。
+- フォールバック条件（ジョブがプリンターに渡っていないことが確定した場合のみ）: 投入失敗、期限切れ(expired)、未取得(queued)のまま領収書8秒・ドロワー6秒経過し cancel_print_job RPCで取消に成功した場合。取消はqueued→cancelledの原子更新で、成功すればプリンターが今後取得しないことが確定する（二重印字防止、Claude検証反映）。
+- フォールバックしない: sent（渡ったが結果未確認）・監視タイムアウトは未確認表示＋再印字ボタン、failed（プリンター側エラー）は経路を変えても直らないため再印字ボタン。
+- フォールバック時は画面に「SDPで失敗したためプロキシで印字しました」と表示し、print_fallback_events に記録（kind/reason/result、log_print_fallback RPC、スタッフのみ）。件数は print_fallback_summary(日数) RPC（owner/managerのみ）かSQLで確認。result=blockedはHTTPS画面からHTTPプロキシへのmixed content遮断。
+- 注意: github.io（HTTPS）画面からはHTTPプロキシへfetchできないため、様子見期間の自動フォールバックは店内PC配信（http）のPOS画面で開いた場合に働く。店内PCのpos.htmlを最新版に更新すること。
+- DB: sql/print_fallback_2026-12-25.sql（2026-12-25実行済み）。

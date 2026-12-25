@@ -298,6 +298,32 @@ async function sdpEnqueue(kind, body, meta={}){
 function printStatusBox(el, color, bg, html){
   if(el) el.innerHTML = `<div style="color:${color};font-size:16px;padding:10px 12px;background:${bg};border-radius:8px;margin-bottom:6px;line-height:1.6;">${html}</div>`;
 }
+// SDPエラー時のプロキシ自動フォールバック。
+// フォールバックしてよいのは「ジョブがプリンターに渡っていないことが確定」した場合のみ:
+// 投入失敗 / 期限切れ(expired) / 未取得(queued)の取消に成功した場合。
+// sent（渡ったが結果未確認）と failed（プリンター側エラー）は二重印字・無駄打ち回避のため自動切替しない。
+async function logFallback(kind, reason, result, jobId, detail){
+  try{ await sb.rpc('log_print_fallback',{p_kind:kind,p_reason:reason,p_result:result,p_printjobid:jobId||null,p_detail:detail||null}); }catch(e){}
+}
+async function proxyPrintBody(body){
+  const xml = `<?xml version="1.0" encoding="utf-8"?><s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"><s:Body><epos-print xmlns="http://www.epson-pos.com/schemas/2011/03/epos-print">${body}</epos-print></s:Body></s:Envelope>`;
+  const res = await fetch(printerUrl('/printer/'), {method:'POST',headers:{'Content-Type':'text/xml; charset=utf-8','SOAPAction':'""'},body:xml});
+  if(!res.ok) throw new Error('HTTP '+res.status);
+}
+async function fallbackToProxy(kind, body, label, el, reason, jobId){
+  printStatusBox(el,'#B26A00','rgba(255,167,38,.15)',`⚠️ SDPで失敗したため、プロキシで印字しています…（${label}）`);
+  try{
+    await proxyPrintBody(body);
+    await logFallback(kind, reason, 'ok', jobId, null);
+    printStatusBox(el,'#B26A00','rgba(255,167,38,.15)',`⚠️ SDPで失敗したためプロキシで印字しました（${label}）`);
+    return 'fallback-done';
+  }catch(e){
+    const blocked = location.protocol==='https:';
+    await logFallback(kind, reason, blocked?'blocked':'unreachable', jobId, e.message);
+    printStatusBox(el,'#C62828','rgba(198,40,40,.1)',`❌ SDPもプロキシも失敗しました（${label}）: ${esc2(e.message)}${blocked?'（HTTPS画面からはプロキシへ直接つなげません。店内PC配信のPOS画面で開いてください）':''}`);
+    return 'error';
+  }
+}
 // ジョブの完了を監視して表示する。未確認・失敗・期限切れでは再印字ボタンを出す（領収書のみ）
 async function watchPrintJob(jobId, el, label, ctx){
   const started = Date.now();
@@ -310,10 +336,18 @@ async function watchPrintJob(jobId, el, label, ctx){
       if(!error && Array.isArray(data) && data[0]){ st=data[0].status; code=data[0].result_code; }
     }catch(e){ /* 監視失敗は継続 */ }
     if(st==='done'){ printStatusBox(el,'#1E7D46','rgba(30,125,70,.1)',`✅ 印刷しました（${label}）`); return 'done'; }
-    if(st==='failed' || st==='expired' || st==='cancelled'){
-      const why = st==='expired' ? 'プリンターが取りに来ませんでした（期限切れ）'
-        : st==='cancelled' ? '取り消されました'
-        : '印刷失敗'+(code?`（${code}）`:'');
+    // 未取得(queued)のまま8秒: 取消に成功したら未取得確定としてプロキシへ自動切替
+    if(st==='queued' && Date.now()-started > 8000){
+      let cancelled=false;
+      try{ const {data} = await sb.rpc('cancel_print_job',{p_printjobid:jobId}); cancelled = data===true; }catch(e){}
+      if(cancelled) return await fallbackToProxy(ctx.kind, ctx.body, label, el, 'unclaimed_cancelled', jobId);
+      // 取消失敗 = プリンターが取得済み(sent)。監視を続ける
+    }
+    if(st==='expired'){
+      return await fallbackToProxy(ctx.kind, ctx.body, label, el, 'expired', jobId);
+    }
+    if(st==='failed' || st==='cancelled'){
+      const why = st==='cancelled' ? '取り消されました' : '印刷失敗'+(code?`（${code}）`:'');
       showPrintRetry(el, label, ctx, jobId, why);
       return st;
     }
@@ -341,8 +375,7 @@ async function sendPrintBody(body, {kind='receipt', label='領収書', el=null, 
       const jobId = await sdpEnqueue(kind, body, meta);
       return await watchPrintJob(jobId, el, label, {kind, body, meta});
     }catch(e){
-      printStatusBox(el,'#C62828','rgba(198,40,40,.1)','❌ 印字ジョブの投入に失敗: '+esc2(e.message));
-      return 'error';
+      return await fallbackToProxy(kind, body, label, el, 'enqueue_failed', null);
     }
   }
   const xml = `<?xml version="1.0" encoding="utf-8"?><s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"><s:Body><epos-print xmlns="http://www.epson-pos.com/schemas/2011/03/epos-print">${body}</epos-print></s:Body></s:Envelope>`;
@@ -360,22 +393,40 @@ async function sendPrintBody(body, {kind='receipt', label='領収書', el=null, 
   }
 }
 
+async function drawerFallback(reason, jobId){
+  try{
+    await proxyPrintBody('<pulse drawer="drawer_1" time="pulse_100"/>');
+    await logFallback('drawer', reason, 'ok', jobId, null);
+    showToast('SDPで失敗したためプロキシでドロワーを開きました');
+  }catch(e){
+    const blocked = location.protocol==='https:';
+    await logFallback('drawer', reason, blocked?'blocked':'unreachable', jobId, e.message);
+    showToast('ドロワー開放失敗（SDP・プロキシとも）: '+e.message,'error');
+  }
+}
 async function openCashDrawer(){
   if(STATE.viewOnly) return;
   if(printMode()==='sdp'){
+    let jobId=null;
     try{
       showToast('ドロワー開放中…');
-      const jobId = await sdpEnqueue('drawer', null);
+      jobId = await sdpEnqueue('drawer', null);
       const started = Date.now();
       while(Date.now()-started < 15000){
         await new Promise(r=>setTimeout(r,1000));
         const {data} = await sb.rpc('print_job_status', {p_printjobid: jobId});
         const st = Array.isArray(data) && data[0] ? data[0].status : null;
         if(st==='done'){ showToast('ドロワーを開きました'); return; }
-        if(st==='failed' || st==='expired'){ showToast('ドロワー開放失敗（'+st+'）。もう一度お試しください','error'); return; }
+        if(st==='queued' && Date.now()-started > 6000){
+          let cancelled=false;
+          try{ const r = await sb.rpc('cancel_print_job',{p_printjobid:jobId}); cancelled = r.data===true; }catch(e){}
+          if(cancelled){ await drawerFallback('unclaimed_cancelled', jobId); return; }
+        }
+        if(st==='expired'){ await drawerFallback('expired', jobId); return; }
+        if(st==='failed'){ showToast('ドロワー開放失敗。もう一度お試しください','error'); return; }
       }
       showToast('ドロワーの結果を確認できませんでした。開いていないか確認してください','error');
-    }catch(e){ showToast('ドロワー開放失敗: '+e.message,'error'); }
+    }catch(e){ await drawerFallback('enqueue_failed', jobId); }
     return;
   }
   // プロキシサーバー経由でプリンターに送信（CORS回避）
@@ -3271,7 +3322,7 @@ function viewSettings(){
           <option value="proxy" ${s.printMode!=='sdp'?'selected':''}>店内PC経由（プロキシ）</option>
           <option value="sdp" ${s.printMode==='sdp'?'selected':''}>Server Direct Print（店内PC不要）</option>
         </select>
-        <div style="color:#5C7180;font-size:14px;line-height:1.6;margin-top:4px;">SDPはプリンター側の設定（Server Direct Print有効化）が必要です。切り替えたらテスト印刷で確認してください。</div>
+        <div style="color:#5C7180;font-size:14px;line-height:1.6;margin-top:4px;">SDPはプリンター側の設定（Server Direct Print有効化）が必要です。切り替えたらテスト印刷で確認してください。SDPで失敗し、ジョブがプリンターに渡っていないことが確定した場合は自動でプロキシ印字に切り替わります（HTTPS画面ではプロキシへ直接つなげないため、様子見期間は店内PC配信のPOS画面で開いてください）。</div>
       </div>
       <div style="margin-bottom:14px;">
         <div style="color:#5C7180;font-size:14px;margin-bottom:4px;">🖨 プリンター中継サーバーのアドレス</div>
