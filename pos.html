@@ -275,8 +275,109 @@ function printerUrl(path){
   return base + path;
 }
 
+
+// ═══════════════════════════════════════════
+// 印字方式: proxy（店内PC中継）/ sdp（Server Direct Print）
+// SDP時は print_jobs へジョブを投入し、プリンターがCloudflare Worker経由で取りに来る。
+// 投入はログイン済みスタッフのみ（RPC側でロール確認）。既定はproxy。
+// ═══════════════════════════════════════════
+function printMode(){ return STATE.shop.printMode==='sdp' ? 'sdp' : 'proxy'; }
+let _reprintCtx = null; // {kind, body, label, jobId, meta}
+async function sdpEnqueue(kind, body, meta={}){
+  const {data, error} = await sb.rpc('enqueue_print_job', {
+    p_kind: kind,
+    p_body_xml: kind==='receipt' ? body : null,
+    p_sale_id: meta.saleId || null,
+    p_table_name: meta.tableName || null,
+    p_total: meta.total ?? null,
+    p_reprint_of: meta.reprintOf || null,
+  });
+  if(error) throw new Error(error.message);
+  return data; // printjobid
+}
+function printStatusBox(el, color, bg, html){
+  if(el) el.innerHTML = `<div style="color:${color};font-size:16px;padding:10px 12px;background:${bg};border-radius:8px;margin-bottom:6px;line-height:1.6;">${html}</div>`;
+}
+// ジョブの完了を監視して表示する。未確認・失敗・期限切れでは再印字ボタンを出す（領収書のみ）
+async function watchPrintJob(jobId, el, label, ctx){
+  const started = Date.now();
+  printStatusBox(el,'#0073AD','rgba(0,115,173,.1)',`🖨 印字中…（${label}）`);
+  while(Date.now()-started < 35000){
+    await new Promise(r=>setTimeout(r,1000));
+    let st=null, code=null;
+    try{
+      const {data, error} = await sb.rpc('print_job_status', {p_printjobid: jobId});
+      if(!error && Array.isArray(data) && data[0]){ st=data[0].status; code=data[0].result_code; }
+    }catch(e){ /* 監視失敗は継続 */ }
+    if(st==='done'){ printStatusBox(el,'#1E7D46','rgba(30,125,70,.1)',`✅ 印刷しました（${label}）`); return 'done'; }
+    if(st==='failed' || st==='expired' || st==='cancelled'){
+      const why = st==='expired' ? 'プリンターが取りに来ませんでした（期限切れ）'
+        : st==='cancelled' ? '取り消されました'
+        : '印刷失敗'+(code?`（${code}）`:'');
+      showPrintRetry(el, label, ctx, jobId, why);
+      return st;
+    }
+  }
+  showPrintRetry(el, label, ctx, jobId, '結果を確認できませんでした。紙が出ていないか確認してください');
+  return 'unknown';
+}
+function showPrintRetry(el, label, ctx, jobId, why){
+  _reprintCtx = {...ctx, jobId, label};
+  printStatusBox(el,'#C62828','rgba(198,40,40,.1)',
+    `❌ ${why}（${label}）<br><button class="btn-info" onclick="reprintLastJob()" style="padding:10px 18px;margin-top:8px;font-size:16px;min-height:44px;">🖨 再印字する</button>`);
+}
+async function reprintLastJob(){
+  const ctx = _reprintCtx; if(!ctx) return;
+  const el = document.getElementById('print-status');
+  try{
+    const jobId = await sdpEnqueue(ctx.kind, ctx.body, {...(ctx.meta||{}), reprintOf: ctx.jobId});
+    await watchPrintJob(jobId, el, ctx.label, ctx);
+  }catch(e){ printStatusBox(el,'#C62828','rgba(198,40,40,.1)','❌ 再印字の投入に失敗: '+esc2(e.message)); }
+}
+// 印字の共通入口。body は epos-print の中身（SOAP封筒なし）
+async function sendPrintBody(body, {kind='receipt', label='領収書', el=null, meta={}}={}){
+  if(printMode()==='sdp'){
+    try{
+      const jobId = await sdpEnqueue(kind, body, meta);
+      return await watchPrintJob(jobId, el, label, {kind, body, meta});
+    }catch(e){
+      printStatusBox(el,'#C62828','rgba(198,40,40,.1)','❌ 印字ジョブの投入に失敗: '+esc2(e.message));
+      return 'error';
+    }
+  }
+  const xml = `<?xml version="1.0" encoding="utf-8"?><s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"><s:Body><epos-print xmlns="http://www.epson-pos.com/schemas/2011/03/epos-print">${body}</epos-print></s:Body></s:Envelope>`;
+  try{
+    const res = await fetch(printerUrl('/printer/'), {
+      method:'POST', headers:{'Content-Type':'text/xml; charset=utf-8','SOAPAction':'""'}, body:xml,
+    });
+    if(res.ok){ printStatusBox(el,'#1E7D46','rgba(30,125,70,.1)',`✅ 印刷しました（${label}）`); return 'done'; }
+    printStatusBox(el,'#C62828','rgba(198,40,40,.1)',`❌ 印刷失敗: HTTP ${res.status}（${label}）`);
+    return 'failed';
+  }catch(e){
+    const hint = (location.protocol==='https:') ? '（お店のWi-Fi内で操作してください）' : '';
+    printStatusBox(el,'#C62828','rgba(198,40,40,.1)','❌ '+esc2(e.message)+hint);
+    return 'error';
+  }
+}
+
 async function openCashDrawer(){
   if(STATE.viewOnly) return;
+  if(printMode()==='sdp'){
+    try{
+      showToast('ドロワー開放中…');
+      const jobId = await sdpEnqueue('drawer', null);
+      const started = Date.now();
+      while(Date.now()-started < 15000){
+        await new Promise(r=>setTimeout(r,1000));
+        const {data} = await sb.rpc('print_job_status', {p_printjobid: jobId});
+        const st = Array.isArray(data) && data[0] ? data[0].status : null;
+        if(st==='done'){ showToast('ドロワーを開きました'); return; }
+        if(st==='failed' || st==='expired'){ showToast('ドロワー開放失敗（'+st+'）。もう一度お試しください','error'); return; }
+      }
+      showToast('ドロワーの結果を確認できませんでした。開いていないか確認してください','error');
+    }catch(e){ showToast('ドロワー開放失敗: '+e.message,'error'); }
+    return;
+  }
   // プロキシサーバー経由でプリンターに送信（CORS回避）
   const url = printerUrl('/printer/');
   const xml = `<?xml version="1.0" encoding="utf-8"?><s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"><s:Body><epos-print xmlns="http://www.epson-pos.com/schemas/2011/03/epos-print"><pulse drawer="drawer_1" time="pulse_100"/></epos-print></s:Body></s:Envelope>`;
@@ -1352,22 +1453,7 @@ async function doPrint(){
   const el = document.getElementById('print-status');
   const escXml = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
   const body = '<text font="font_b"/>' + lines.map(l=>`<text lang="ja">${escXml(l)}&#10;</text>`).join('') + '<cut type="feed"/>';
-  const xml = `<?xml version="1.0" encoding="utf-8"?><s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"><s:Body><epos-print xmlns="http://www.epson-pos.com/schemas/2011/03/epos-print">${body}</epos-print></s:Body></s:Envelope>`;
-  try{
-    const res = await fetch(printerUrl('/printer/'), {
-      method: 'POST',
-      headers: {'Content-Type': 'text/xml; charset=utf-8', 'SOAPAction': '""'},
-      body: xml,
-    });
-    if(res.ok){
-      if(el) el.innerHTML='<div style="color:#1E7D46;font-size:14px;padding:8px 12px;background:rgba(30,125,70,.1);border-radius:8px;">✅ 印刷しました</div>';
-    } else {
-      if(el) el.innerHTML=`<div style="color:#C62828;font-size:14px;padding:8px 12px;background:rgba(198,40,40,.1);border-radius:8px;">❌ 印刷失敗: HTTP ${res.status}</div>`;
-    }
-  }catch(e){
-    const hint = (location.protocol==='https:') ? '（お店のWi-Fi内で操作してください）' : '';
-    if(el) el.innerHTML=`<div style="color:#C62828;font-size:14px;padding:8px 12px;background:rgba(198,40,40,.1);border-radius:8px;">❌ ${e.message}${hint}</div>`;
-  }
+  await sendPrintBody(body, {kind:'receipt', label:'領収書 '+t.name+' '+fmt(total), el, meta:{tableName:t.name, total}});
 }
 
 // 領収書の分割(割り勘): 合計をn人で割り、端数は先頭から1円ずつ加える。消費税は金額に比例して按分
@@ -1391,12 +1477,9 @@ function splitReceiptGroups(shopTable,at,total,tax,method,n){
 async function sendReceiptGroups(groups,statusFn){
   const escXml=t=>String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
   const body='<text font="font_b"/>'+groups.map(g=>g.map(l=>`<text lang="ja">${escXml(l)}&#10;</text>`).join('')+'<cut type="feed"/>').join('');
-  const xml=`<?xml version="1.0" encoding="utf-8"?><s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"><s:Body><epos-print xmlns="http://www.epson-pos.com/schemas/2011/03/epos-print">${body}</epos-print></s:Body></s:Envelope>`;
-  try{
-    const res=await fetch(printerUrl('/printer/'),{method:'POST',headers:{'Content-Type':'text/xml; charset=utf-8','SOAPAction':'""'},body:xml});
-    if(res.ok) statusFn(true,'✅ '+groups.length+'枚を印刷しました');
-    else statusFn(false,'❌ 印刷失敗: HTTP '+res.status);
-  }catch(e){ statusFn(false,'❌ '+esc2(e.message)+((location.protocol==='https:')?'（お店のWi-Fi内で操作してください）':'')); }
+  const el=document.getElementById('print-status');
+  const r=await sendPrintBody(body,{kind:'receipt',label:'分割領収書 '+groups.length+'枚',el});
+  if(r!=='done' && printMode()!=='sdp') statusFn(false,'❌ 印刷に失敗しました');
 }
 function splitStatus(ok,m){
   const el=document.getElementById('print-status');
@@ -1421,15 +1504,7 @@ async function reprintSale(id){
   const el=document.getElementById('print-status');
   const escXml=t=>String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
   const body='<text font="font_b"/>'+lines.map(l=>`<text lang="ja">${escXml(l)}&#10;</text>`).join('')+'<cut type="feed"/>';
-  const xml=`<?xml version="1.0" encoding="utf-8"?><s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"><s:Body><epos-print xmlns="http://www.epson-pos.com/schemas/2011/03/epos-print">${body}</epos-print></s:Body></s:Envelope>`;
-  const box=(c,bg,m)=>{ if(el) el.innerHTML=`<div style="color:${c};font-size:14px;padding:8px 12px;background:${bg};border-radius:8px;margin-bottom:6px;">${m}</div>`; };
-  try{
-    const res=await fetch(printerUrl('/printer/'),{method:'POST',headers:{'Content-Type':'text/xml; charset=utf-8','SOAPAction':'""'},body:xml});
-    if(res.ok) box('#1E7D46','rgba(30,125,70,.1)','✅ 再印字しました（'+esc2(x.table_name||'')+' '+fmt(x.total)+'）');
-    else box('#C62828','rgba(198,40,40,.1)','❌ 印刷失敗: HTTP '+res.status);
-  }catch(e){
-    box('#C62828','rgba(198,40,40,.1)','❌ '+esc2(e.message)+((location.protocol==='https:')?'（お店のWi-Fi内で操作してください）':''));
-  }
+  await sendPrintBody(body,{kind:'receipt',label:'再発行 '+(x.table_name||'')+' '+fmt(x.total),el,meta:{saleId:String(x.id),tableName:x.table_name||null,total:x.total}});
 }
 
 async function doComplete(){
@@ -3191,6 +3266,14 @@ function viewSettings(){
           <input id="shop-${f.k}" value="${s[f.k]||''}" placeholder="${f.p}">
         </div>`).join('')}
       <div style="margin-bottom:14px;">
+        <div style="color:#5C7180;font-size:14px;margin-bottom:4px;">🖨 印字方式</div>
+        <select id="shop-printMode" style="width:100%;padding:10px;font-size:16px;border-radius:8px;background:#E3F2FB;color:#1C2B33;border:1px solid #D9E6EF;min-height:44px;">
+          <option value="proxy" ${s.printMode!=='sdp'?'selected':''}>店内PC経由（プロキシ）</option>
+          <option value="sdp" ${s.printMode==='sdp'?'selected':''}>Server Direct Print（店内PC不要）</option>
+        </select>
+        <div style="color:#5C7180;font-size:14px;line-height:1.6;margin-top:4px;">SDPはプリンター側の設定（Server Direct Print有効化）が必要です。切り替えたらテスト印刷で確認してください。</div>
+      </div>
+      <div style="margin-bottom:14px;">
         <div style="color:#5C7180;font-size:14px;margin-bottom:4px;">🖨 プリンター中継サーバーのアドレス</div>
         <input id="shop-printerProxyUrl" value="${s.printerProxyUrl||'http://192.168.10.200:8080'}" placeholder="http://192.168.10.200:8080">
         <div style="color:#5C7180;font-size:14px;line-height:1.6;margin-top:4px;">お店のWi-Fi内にいるときだけ、印刷・ドロワー操作でこのアドレスに接続します。外出先では印刷関連のボタンは使えません。</div>
@@ -3218,6 +3301,22 @@ function testDrawer(){
 }
 
 async function testPrint(){
+  if(printMode()==='sdp'){
+    try{
+      showToast('テスト印刷中…');
+      const jobId = await sdpEnqueue('test', null);
+      const started = Date.now();
+      while(Date.now()-started < 20000){
+        await new Promise(r=>setTimeout(r,1000));
+        const {data} = await sb.rpc('print_job_status', {p_printjobid: jobId});
+        const st = Array.isArray(data) && data[0] ? data[0].status : null;
+        if(st==='done'){ showToast('テスト印刷しました'); return; }
+        if(st==='failed' || st==='expired'){ showToast('テスト印刷失敗（'+st+'）','error'); return; }
+      }
+      showToast('テスト印刷の結果を確認できませんでした','error');
+    }catch(e){ showToast('テスト印刷失敗: '+e.message,'error'); }
+    return;
+  }
   const escXml = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
   const shopName = escXml(STATE.shop.name||'POSシステム');
   const dateStr  = escXml(new Date().toLocaleString('ja-JP'));
@@ -3236,7 +3335,7 @@ async function testPrint(){
 }
 
 async function saveShop(){
-  const fields=['name','address','tel','registrationNo','message','printerProxyUrl'];
+  const fields=['name','address','tel','registrationNo','message','printerProxyUrl','printMode'];
   const data={};fields.forEach(k=>{data[k]=document.getElementById('shop-'+k)?.value||'';});
   confirmAction('店舗設定を保存しますか？', '保存する', async()=>{
     await sdb.upsert('settings',{key:'shop',value:JSON.stringify(data)});

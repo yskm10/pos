@@ -471,3 +471,10 @@ POSのテーブル・ポリシーとは完全に分離してあるので、POS�
 - 人数は卓ごとに保持する。DBは tables.guests（integer、sql/table_guests.sql、2026-12-16実行済み）。卓状態はRealtimeでDBから再読込されるため、画面内保持だけだと他端末の操作で消える。customer_idと同じ作法で、列がある時だけDB保存する（guestsReady / gpatch / saveTableGuests。連続タップ・入力は600msまとめて遅延保存）。
 - 会計画面を開くと卓の人数が客数の初期値に入り（goCheckout）、会計画面側で変更しても卓へ書き戻す（setGuests / stepGuests）。会計完了・空席に戻す・卓移動元・卓結合元・注文なしで戻る場合は人数を消す。卓移動では人数も移動し、卓結合では人数を合計する。予約の来店処理では party_size を人数に入れる。テーブル一覧カードにも人数を表示する。
 - sales.guests への保存は従来どおり会計時（checkoutGuests）。
+## 印字方式SDP（Server Direct Print）切替（2026-12-25）
+- 森さん決定: 受け口はCloudflare Workers（medicom-ai-proxyアカウント、Worker名 mimi-sdp、Interval 2秒想定）、POSに「印字中」表示。店内PCプロキシ廃止が目的。
+- 切替は店舗設定 settings.shop.printMode（proxy/sdp、既定proxy）。設定画面「印字方式」で変更。proxy経路は従来どおり。
+- SDP経路: POS→RPC enqueue_print_job（ログイン済みスタッフ owner/manager/staff/register のみ、kind=receipt/drawer/test、drawer/testのXMLはサーバー生成、receiptはクライアント組み立て・長さ/禁止文字列検査あり）→ print_jobs（期限: 領収書30秒・ドロワー10秒）→ プリンターがWorkerへポーリング→ Workerが anonキー+プリンタートークンで claim_print_job / set_print_result RPC（トークンは printer_tokens にSHA-256ハッシュ保存、service_roleは使わない）→ POSは print_job_status RPCで監視し印字中/完了/失敗/未確認を表示、再印字は元ジョブ未取得なら取消してから新規作成（reprint_of記録）。ドロワーは自動再送なし。
+- RPC実行権限: enqueue/print_job_statusはauthenticatedのみ、claim/set_print_resultはanonのみ（トークン照合）、printer_token_okは誰にも付与しない。anonキーでenqueueが401、print_jobs直接selectが空になることを確認済み。
+- プリンター側設定: Web Config（EpsonNet Config for TM-i > Services > Server Direct Print）で Enable、Server1 URL=Worker URL（秘密文字列付き、URLは別途管理）、Interval 2秒、URL Encode Disable、ID mimi、Server Authentication Disable。TM-m30II-H実機で印字・ドロワー・TLS検証成功（2026-12-25、Supabase受け口で確認。Worker受け口での実機確認は切替時）。
+- 旧Edge Function sdp は最小テスト用に残置（本番経路では使わない）。
