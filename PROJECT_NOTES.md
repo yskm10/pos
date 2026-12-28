@@ -486,3 +486,7 @@ POSのテーブル・ポリシーとは完全に分離してあるので、POS�
 - フォールバック時は画面に「SDPで失敗したためプロキシで印字しました」と表示し、print_fallback_events に記録（kind/reason/result、log_print_fallback RPC、スタッフのみ）。件数は print_fallback_summary(日数) RPC（owner/managerのみ）かSQLで確認。result=blockedはHTTPS画面からHTTPプロキシへのmixed content遮断。
 - 注意: github.io（HTTPS）画面からはHTTPプロキシへfetchできないため、様子見期間の自動フォールバックは店内PC配信（http）のPOS画面で開いた場合に働く。店内PCのpos.htmlを最新版に更新すること。
 - DB: sql/print_fallback_2026-12-25.sql（2026-12-25実行済み）。
+
+## 経費帳の勘定科目「支払手数料」追加（2026-12-28）
+- 森さん要望で expense-app.html の CATEGORIES に「支払手数料」を追加（租税公課と預り金の間、雑費は最後のまま）。同じ科目一覧を持つ keiei-dashboard.html も揃えた。DB（expenses / vendor_category_map）に科目のCHECK制約はないためSQL変更なし。集計・CSV・AI科目提案は一覧／データ値をそのまま使うため自動で反映される。
+- 支払先名に「振込手数料」「支払手数料」が含まれる場合は KEYWORD_RULES で自動的に支払手数料にする（学習済みの店名が優先）。過去に雑費等で登録済みの分は自動では付け替わらない。

@@ -363,7 +363,7 @@
 <div class="toast" id="toast"></div>
 
 <script>
-const CATEGORIES = ["仕入高","通信交通費","車両費","接待交際費","会議費","福利厚生費","事務用品費","消耗品費","諸会費","保険料","広告宣伝費","水道光熱費","地代家賃","租税公課","預り金","雑費"];
+const CATEGORIES = ["仕入高","通信交通費","車両費","接待交際費","会議費","福利厚生費","事務用品費","消耗品費","諸会費","保険料","広告宣伝費","水道光熱費","地代家賃","租税公課","支払手数料","預り金","雑費"];
 
 const SUPABASE_URL = "https://hxrycxlcsetpjfbwqybv.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_dACRpnqVTz6aSsD2Nrz8Ag_7JmeA3s6";
@@ -377,7 +377,8 @@ let expenses = [];
 let vendorMap = {};
 // 毎月名前が変わる請求(電気10月分+番号 など)は学習では当たらないので、キーワードで科目を決める
 const KEYWORD_RULES = [
-  [/関西電力|電力|^電気|電気(料金|代|\d{1,2}月分)|水道|下水|大阪ガス|都市ガス|プロパン|ガス(料金|代|\d{1,2}月分)/, '水道光熱費']
+  [/関西電力|電力|^電気|電気(料金|代|\d{1,2}月分)|水道|下水|大阪ガス|都市ガス|プロパン|ガス(料金|代|\d{1,2}月分)/, '水道光熱費'],
+  [/振込手数料|支払手数料/, '支払手数料']
 ];
 function guessCat(vendor){
   const v = (vendor||'').trim();
