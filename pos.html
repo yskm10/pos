@@ -109,6 +109,27 @@ details summary::-webkit-details-marker{display:none;}
   .nav-btn{padding:4px 6px;font-size:14px;}
   nav > div:first-child span{font-size:16px;}
 }
+
+/* ─────────── スマホ幅のナビ・メニュー管理(2026-12-31) ─────────── */
+@media (max-width: 700px){
+  nav{flex-direction:column;align-items:stretch;gap:2px;padding:8px 12px;}
+  .nav-left{flex-wrap:wrap;gap:4px 10px !important;}
+  .shop-name{font-size:16px !important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;}
+  .nav-links{position:relative;flex-wrap:nowrap !important;overflow-x:auto;width:100%;padding:6px 2px 4px;scrollbar-width:none;-webkit-overflow-scrolling:touch;}
+  .nav-links::-webkit-scrollbar{display:none;}
+  .nav-links .nav-btn{flex:0 0 auto;white-space:nowrap;min-height:44px;padding:6px 10px;}
+  .nav-right{flex-wrap:wrap;}
+  .menu-head h2{flex:1 1 100% !important;}
+  .menu-head button{flex:1 1 140px;}
+  .menu-tabs{position:relative;flex-wrap:nowrap !important;overflow-x:auto;padding:2px 2px 6px;scrollbar-width:none;-webkit-overflow-scrolling:touch;}
+  .menu-tabs::-webkit-scrollbar{display:none;}
+  .menu-tabs > button{flex:0 0 auto;}
+  .menu-search-row input{min-width:0;}
+  .menu-bar{gap:8px;}
+  .menu-bar > button{flex:1 1 140px;}
+  .menu-bar > div{flex:1 1 100% !important;text-align:left !important;}
+  .mrow{grid-template-columns:36px minmax(0,1fr) 96px 20px;gap:6px;padding:0 8px;}
+}
 </style>
 </head>
 <body>
@@ -2772,20 +2793,20 @@ function viewMenu(){
   const items=menuVisibleItems(ms);
   const tab=(idx,label,n)=>{
     const on=(idx===-1?ms.cat==='all':ms.cat===cats[idx]);
-    return `<button onclick="menuSetCat(${idx})" style="min-height:var(--tap);padding:0 16px;border-radius:22px;border:1px solid ${on?'var(--accent-solid)':'var(--line)'};background:${on?'var(--accent-solid)':'#fff'};color:${on?'#fff':'var(--sub)'};font-weight:700;white-space:nowrap;">${esc2(label)} <span style="font-size:14px;font-weight:500;${on?'':'color:var(--muted)'}">${n}</span></button>`;
+    return `<button class="${on?'on':''}" onclick="menuSetCat(${idx})" style="min-height:var(--tap);padding:0 16px;border-radius:22px;border:1px solid ${on?'var(--accent-solid)':'var(--line)'};background:${on?'var(--accent-solid)':'#fff'};color:${on?'#fff':'var(--sub)'};font-weight:700;white-space:nowrap;">${esc2(label)} <span style="font-size:14px;font-weight:500;${on?'':'color:var(--muted)'}">${n}</span></button>`;
   };
   const tabs=tab(-1,'すべて',STATE.menu.length)+cats.map((c,i)=>tab(i,c,STATE.menu.filter(m=>m.category===c).length)).join('');
   const sort=ms.mode==='sort', sel=ms.mode==='select';
   const rows=items.length ? items.map((it,i)=>menuRowHTML(it,ms,i)).join('') : `<div style="padding:32px 16px;text-align:center;color:var(--muted);">該当するメニューがありません</div>`;
   return `<div style="padding-bottom:96px;">
-    <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px;flex-wrap:wrap;">
+    <div class="menu-head" style="display:flex;align-items:center;gap:10px;margin-bottom:14px;flex-wrap:wrap;">
       <h2 style="flex:1;margin:0;min-width:140px;">メニュー管理</h2>
       <button class="btn-ghost" onclick="menuToggleMode('sort')" style="${sort?'background:var(--accent-bg);border-color:var(--accent-solid);':''}">⇅ ${sort?'並べ替えを終わる':'並べ替え'}</button>
       <button class="btn-ghost" onclick="menuToggleMode('select')" style="${sel?'background:var(--accent-bg);border-color:var(--accent-solid);':''}">${sel?'選択を終わる':'まとめて削除'}</button>
     </div>
     ${ms.error&&!ms.sheet?`<div style="color:#C62828;font-size:14px;margin-bottom:12px;padding:8px 12px;background:rgba(198,40,40,.1);border-radius:8px;">❌ ${ms.error}</div>`:''}
-    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px;">${tabs}</div>
-    <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;">
+    <div class="menu-tabs" style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px;">${tabs}</div>
+    <div class="menu-search-row" style="display:flex;align-items:center;gap:10px;margin-bottom:10px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;">
       <span style="font-size:20px;">🔍</span>
       <input id="menu-search" type="search" value="${esc2(ms.q)}" placeholder="${sort?'並べ替え中は検索できません':'メニュー名で絞り込み(入力するだけで絞られます)'}" ${sort?'disabled':''} oninput="menuSearch(this.value)" style="flex:1;">
     </div>
@@ -3518,11 +3539,11 @@ function render(){
     </button>`).join('');
 
   const header=`<nav>
-    <div style="display:flex;align-items:center;gap:10px;">
-      <span style="font-weight:900;font-size:17px;color:#0073AD;flex-shrink:0;">⬡ ${STATE.shop.name||'POS'}</span>
-      <div style="display:flex;gap:2px;flex-wrap:wrap;">${navBtns}</div>
+    <div class="nav-left" style="display:flex;align-items:center;gap:10px;">
+      <span class="shop-name" style="font-weight:900;font-size:17px;color:#0073AD;flex-shrink:0;">⬡ ${STATE.shop.name||'POS'}</span>
+      <div class="nav-links" style="display:flex;gap:2px;flex-wrap:wrap;">${navBtns}</div>
     </div>
-    <div style="display:flex;gap:8px;align-items:center;flex-shrink:0;">
+    <div class="nav-right" style="display:flex;gap:8px;align-items:center;flex-shrink:0;">
       ${badge('使用中 '+activeInUse,'#0072B0')}
       ${waitingChk>0?badge('会計待ち '+waitingChk,'#0073AD'):''}
       ${(!STATE.viewOnly && PUNCH_QR_ALLOWED)?`<button onclick="openPunchQr()" style="background:#E3F2FB;border:1px solid #D9E6EF;border-radius:8px;color:#1C2B33;font-size:14px;font-weight:700;padding:6px 10px;" title="スタッフの出退勤の打刻用QRを表示">📲 打刻QR</button>`:''}
@@ -3546,6 +3567,13 @@ function render(){
   }
 
   document.getElementById('app').innerHTML=header+`<main>${mainHTML}</main><div id="toast-area"></div>`;
+  // スマホ幅では横スクロール帯の中で選択中タブが見える位置まで寄せる
+  if(window.innerWidth<=700){
+    document.querySelectorAll('.nav-links,.menu-tabs').forEach(box=>{
+      const on=box.querySelector('.nav-btn.active,button.on');
+      if(on) box.scrollLeft=Math.max(0,on.offsetLeft-12);
+    });
+  }
   // メニュー管理画面ならドラッグ&ドロップを初期化
   if(STATE.view==='menu') requestAnimationFrame(menuAfterRender);
   // レジ金画面を開いている間は、日付またぎ等に自動追従できるよう定期的に再描画する
