@@ -112,16 +112,16 @@ details summary::-webkit-details-marker{display:none;}
 
 /* ─────────── スマホ幅のナビ・メニュー管理(2026-12-31) ─────────── */
 @media (max-width: 700px){
+  body{overflow-x:clip;}
   nav{flex-direction:column;align-items:stretch;gap:2px;padding:8px 12px;}
-  .nav-left{flex-wrap:wrap;gap:4px 10px !important;}
+  .nav-left{flex-direction:column;align-items:stretch !important;gap:4px !important;min-width:0;}
   .shop-name{font-size:16px !important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;}
-  .nav-links{position:relative;flex-wrap:nowrap !important;overflow-x:auto;width:100%;padding:6px 2px 4px;scrollbar-width:none;-webkit-overflow-scrolling:touch;}
-  .nav-links::-webkit-scrollbar{display:none;}
-  .nav-links .nav-btn{flex:0 0 auto;white-space:nowrap;min-height:44px;padding:6px 10px;}
+  .nav-links{display:grid !important;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;width:100%;min-width:0;padding:6px 0 2px;}
+  .nav-links .nav-btn{min-width:0;white-space:nowrap;min-height:44px;padding:6px 2px;}
   .nav-right{flex-wrap:wrap;}
   .menu-head h2{flex:1 1 100% !important;}
   .menu-head button{flex:1 1 140px;}
-  .menu-tabs{position:relative;flex-wrap:nowrap !important;overflow-x:auto;padding:2px 2px 6px;scrollbar-width:none;-webkit-overflow-scrolling:touch;}
+  .menu-tabs{position:relative;max-width:100%;min-width:0;flex-wrap:nowrap !important;overflow-x:auto;padding:2px 2px 6px;scrollbar-width:none;-webkit-overflow-scrolling:touch;}
   .menu-tabs::-webkit-scrollbar{display:none;}
   .menu-tabs > button{flex:0 0 auto;}
   .menu-search-row input{min-width:0;}
@@ -3569,7 +3569,7 @@ function render(){
   document.getElementById('app').innerHTML=header+`<main>${mainHTML}</main><div id="toast-area"></div>`;
   // スマホ幅では横スクロール帯の中で選択中タブが見える位置まで寄せる
   if(window.innerWidth<=700){
-    document.querySelectorAll('.nav-links,.menu-tabs').forEach(box=>{
+    document.querySelectorAll('.menu-tabs').forEach(box=>{
       const on=box.querySelector('.nav-btn.active,button.on');
       if(on) box.scrollLeft=Math.max(0,on.offsetLeft-12);
     });
